@@ -597,3 +597,54 @@
     renderAll();
   });
 })();
+
+(function initCreateLangModal() {
+  const modal = document.getElementById('create-lang-modal');
+  const select = document.getElementById('create-lang-select');
+  const targetLangSelect = document.getElementById('targetLangInput');
+  const btnOk = document.getElementById('btn-create-lang-ok');
+  const btnCancel = document.getElementById('btn-create-lang-cancel');
+
+  if (!modal || !select || !btnOk || !btnCancel) return;
+
+  function syncLanguagesFromTargetSelect() {
+    select.innerHTML = '';
+    if (!targetLangSelect) return;
+
+    Array.from(targetLangSelect.options).forEach((opt) => {
+      if (!opt.value) return; // пропускаем пустой placeholder, если он есть
+      const copy = document.createElement('option');
+      copy.value = opt.value;
+      copy.textContent = opt.textContent;
+      select.appendChild(copy);
+    });
+
+    if (select.options.length > 0) {
+      select.selectedIndex = 0;
+    }
+  }
+
+  // Вызывайте эту функцию при клике на "Создать язык из эталона"
+  window.openCreateLangModal = function (onConfirm) {
+    syncLanguagesFromTargetSelect();
+    modal.hidden = false;
+    select.focus();
+
+    btnOk.onclick = () => {
+      const chosenCode = select.value;
+      modal.hidden = true;
+      if (chosenCode && typeof onConfirm === 'function') {
+        onConfirm(chosenCode);
+      }
+    };
+  };
+
+  const closeModal = () => { modal.hidden = true; };
+  btnCancel.addEventListener('click', closeModal);
+  modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', (e) => {
+    if (modal.hidden) return;
+    if (e.key === 'Escape') closeModal();
+    if (e.key === 'Enter') { e.preventDefault(); btnOk.click(); }
+  });
+})();
