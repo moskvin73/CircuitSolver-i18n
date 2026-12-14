@@ -132,29 +132,28 @@
     <section id="siSection" class="si-panel hidden"></section>
   </main>
 
+  <!-- Модальное окно выбора языка при создании из эталона -->
+  <div id="create-lang-modal" class="modal-overlay" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="create-lang-title">
+      <div class="modal-header">
+        <h3 id="create-lang-title">Создать словарь из эталона</h3>
+      </div>
+      <div class="modal-body">
+        <label for="create-lang-select" class="modal-label">Выберите целевой язык (ISO 639):</label>
+        <select id="create-lang-select" class="modal-select"></select>
+        <p class="modal-hint">Будет создан пустой шаблон с ключами, плейсхолдерами и базовой структурой СИ из эталонного файла.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-create-lang-cancel" class="btn btn-secondary">Отмена</button>
+        <button type="button" id="btn-create-lang-ok" class="btn btn-primary">OK</button>
+      </div>
+    </div>
+  </div>
+
   <script src="js/json-codec.js"></script>
   <script src="js/si-manager.js"></script>
   <script src="js/spellcheck.js"></script>
   <script src="js/editor-app.js"></script>
-
-  <!-- Модальное окно выбора языка при создании из эталона -->
-<div id="create-lang-modal" class="modal-overlay" hidden>
-  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="create-lang-title">
-    <div class="modal-header">
-      <h3 id="create-lang-title">Создать словарь из эталона</h3>
-    </div>
-    <div class="modal-body">
-      <label for="create-lang-select" class="modal-label">Выберите целевой язык (ISO 639):</label>
-      <select id="create-lang-select" class="modal-select"></select>
-      <p class="modal-hint">Будет создан пустой шаблон с ключами, плейсхолдерами и базовой структурой СИ из эталонного файла.</p>
-    </div>
-    <div class="modal-footer">
-      <button type="button" id="btn-create-lang-cancel" class="btn btn-secondary">Отмена</button>
-      <button type="button" id="btn-create-lang-ok" class="btn btn-primary">OK</button>
-    </div>
-  </div>
-</div>
-
 
 </body>
 </html>
