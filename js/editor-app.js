@@ -421,8 +421,6 @@
       renderAll();
     });
 
-    on("createFromRefBtn", "click", () => {
-
     // Инициализация модального окна создания языка из эталона
     const createLangModal = document.getElementById("createLangModal");
     const createLangSelect = document.getElementById("createLangSelect");
@@ -456,14 +454,15 @@
         e.preventDefault();
         createLangOkBtn?.click();
       }
-    });
+    });    
 
     on("createFromRefBtn", "click", () => {
-      if (!state.refDict) return;
+
+       if (!state.refDict) return;
       if (!confirmDiscardIfDirty("создать новый словарь")) return;
 
       if (createLangSelect && createLangSelect.options.length > 0) {
-        createLangSelect.selectedIndex = 0; // Первый язык из списка ISO
+        createLangSelect.selectedIndex = 0;
       }
       if (createLangModal) {
         createLangModal.hidden = false;
@@ -489,8 +488,7 @@
       state.targetFileName = `translations_${cleanLang}.json`;
       state.targetHandle = null;
       setDirty(true);
-      renderAll();
-    });      
+      renderAll();     
       /*if (!state.refDict) return;
       if (!confirmDiscardIfDirty("создать новый словарь")) return;
 
