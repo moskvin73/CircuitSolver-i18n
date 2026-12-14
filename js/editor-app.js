@@ -35,6 +35,42 @@
     if (badge) badge.classList.toggle("hidden", !flag);
   }
 
+  function confirmDiscardIfDirty(actionLabel) {
+    if (!state.dirty || !state.targetDict) return true;
+    return confirm(`В словаре «${state.targetFileName || "новый"}» есть несохранённые правки.\nВсё равно ${actionLabel} без сохранения?`);
+  }
+
+  function populateIsoSelect(selectEl) {
+    if (!selectEl || !window.JsonCodec) return;
+    selectEl.innerHTML = JsonCodec.ISO_LANGUAGES.map(item =>
+      `<option value="${item.code}">${escapeHtml(item.label)}</option>`
+    ).join("");
+  }
+
+  function ensureCloseButtons() {
+    const openRefBtn = $("openRefBtn");
+    if (openRefBtn && !$("closeRefBtn")) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "closeRefBtn";
+      btn.className = "btn btn-sm hidden";
+      btn.textContent = "✕ Закрыть";
+      btn.title = "Закрыть эталонный словарь и очистить";
+      openRefBtn.parentElement.appendChild(btn);
+    }
+
+    const openTargetBtn = $("openTargetBtn");
+    if (openTargetBtn && !$("closeTargetBtn")) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "closeTargetBtn";
+      btn.className = "btn btn-sm hidden";
+      btn.textContent = "✕ Закрыть";
+      btn.title = "Закрыть целевой словарь и очистить рабочую область";
+      openTargetBtn.parentElement.appendChild(btn);
+    }
+  }
+
   function updateHeaderStats() {
     const refMeta = $("refMeta");
     const tgtMeta = $("targetMeta");
@@ -45,6 +81,8 @@
     const createFromRefBtn = $("createFromRefBtn");
     const pruneBtn = $("pruneObsoleteBtn");
     const batchBtn = $("batchTranslateBtn");
+    const closeRefBtn = $("closeRefBtn");
+    const closeTargetBtn = $("closeTargetBtn");
 
     if (state.refDict) {
       const count = Object.keys(state.refDict.entries).length;
@@ -52,9 +90,11 @@
         <span class="pill">lang: ${escapeHtml(state.refDict.lang)}</span>
         <span class="pill">ключей: ${count}</span>`;
       createFromRefBtn.disabled = false;
+      if (closeRefBtn) closeRefBtn.classList.remove("hidden");
     } else {
       refMeta.textContent = "Перетащите сюда translations_ru.json или нажмите «Открыть эталон»";
       createFromRefBtn.disabled = true;
+      if (closeRefBtn) closeRefBtn.classList.add("hidden");
     }
 
     if (state.targetDict) {
@@ -78,14 +118,18 @@
       saveBtn.disabled = false;
       downloadBtn.disabled = false;
       if (batchBtn) batchBtn.disabled = state.batchRunning || untranslated === 0;
+      if (closeTargetBtn) closeTargetBtn.classList.remove("hidden");
       pruneBtn.classList.toggle("hidden", obsolete === 0);
     } else {
       tgtMeta.textContent = "Перетащите сюда translations_en.json или создайте из эталона";
+      langInput.value = "en";
+      outInput.value = "";
       langInput.disabled = true;
       outInput.disabled = true;
       saveBtn.disabled = true;
       downloadBtn.disabled = true;
       if (batchBtn) batchBtn.disabled = true;
+      if (closeTargetBtn) closeTargetBtn.classList.add("hidden");
       pruneBtn.classList.add("hidden");
     }
   }
@@ -138,8 +182,7 @@
     }
     renderAll();
   }
-
-    function buildLocationHtml(loc) {
+  function buildLocationHtml(loc) {
     const cleanRoot = state.projectRoot.trim().replace(/[\\/]+$/, "").replace(/\\/g, "/");
     const relFile = String(loc.file || "").replace(/\\/g, "/").replace(/^\/+/, "");
     const line = loc.line || 1;
@@ -157,7 +200,7 @@
         <span class="loc-item">${escapeHtml(relFile)}:${line} — ${escapeHtml(loc.code)}</span>
         ${openLinkHtml}
         <button type="button" class="btn btn-sm" data-copy-loc="${escapeHtml(vsCopyText)}"
-                title="Скопировать «${escapeHtml(vsCopyText)}» для быстрого перехода в Visual Studio (Ctrl+T)">📋 VS</button>
+                title="Скопировать «${escapeHtml(vsCopyText)}» для перехода в Visual Studio через VCMD">📋 VS</button>
       </div>`;
   }
 
@@ -208,11 +251,11 @@
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
               <button type="button" class="btn btn-sm" data-action="spell-source"
-                      title="Проверить орфографию исходной русской строки (имена классов C++ и %директивы игнорируются)">✓ Орф. оригинала</button>
+                      title="Проверить орфографию оригинала (имена классов C++ и %директивы игнорируются)">✓ Орф. оригинала</button>
               <button type="button" class="btn btn-sm" data-action="translate"
-                      title="Подставить черновой машинный перевод с сохранением плейсхолдеров {0}, {1}">🌐 Черновик</button>
+                      title="Подставить черновой перевод с сохранением плейсхолдеров {0}, {1}">🌐 Черновик</button>
               <button type="button" class="btn btn-sm" data-action="spell"
-                      title="Проверить орфографию и грамматику перевода через LanguageTool">✓ Орф. перевода</button>
+                      title="Проверить орфографию перевода">✓ Орф. перевода</button>
               ${e.obsolete ? `<button type="button" class="btn btn-sm" data-action="delete"
                       title="Удалить эту устаревшую запись из словаря">🗑️ Удалить</button>` : ""}
             </div>
@@ -246,8 +289,7 @@
       });
     }
   }
-
-    async function saveTargetFile(forceDownload) {
+  async function saveTargetFile(forceDownload) {
     if (!state.targetDict) return;
     const jsonText = JsonCodec.serializeDictionary(state.targetDict);
 
@@ -316,7 +358,17 @@
     if (el) el.addEventListener(ev, fn);
   }
 
+  window.addEventListener("beforeunload", e => {
+    if (state.dirty && state.targetDict) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
+
   window.addEventListener("DOMContentLoaded", () => {
+    populateIsoSelect($("targetLangInput"));
+    ensureCloseButtons();
+
     const helpPanel = $("helpPanel");
     if (helpPanel && localStorage.getItem(HELP_OPEN_KEY) === "1") {
       helpPanel.classList.remove("hidden");
@@ -346,18 +398,41 @@
       } catch (err) { if (err.message !== "Отменено") alert(err.message); }
     });
 
+    on("closeRefBtn", "click", () => {
+      state.refDict = null;
+      state.refFileName = "";
+      renderAll();
+    });
+
     on("openTargetBtn", "click", async () => {
+      if (!confirmDiscardIfDirty("открыть другой словарь")) return;
       try {
         const res = await pickJsonFile(true);
         loadTargetFromText(res.text, res.name, res.handle);
       } catch (err) { if (err.message !== "Отменено") alert(err.message); }
     });
 
+    on("closeTargetBtn", "click", () => {
+      if (!confirmDiscardIfDirty("закрыть текущий словарь")) return;
+      state.targetDict = null;
+      state.targetFileName = "";
+      state.targetHandle = null;
+      setDirty(false);
+      renderAll();
+    });
+
     on("createFromRefBtn", "click", () => {
       if (!state.refDict) return;
-      const newLang = prompt("Введите код нового языка (например: en, hy, pt, ja, de):", "hy");
-      if (!newLang || !newLang.trim()) return;
-      const cleanLang = newLang.trim();
+      if (!confirmDiscardIfDirty("создать новый словарь")) return;
+
+      const rawInput = prompt("Введите ISO-код языка (например: en, hy, de, fr, es, pt, ja, zh, uk, kk, ka):", "hy");
+      if (!rawInput || !rawInput.trim()) return;
+      const cleanLang = rawInput.trim().toLowerCase();
+      if (!JsonCodec.isValidIsoCode(cleanLang)) {
+        alert(`Код «${rawInput}» не входит в список поддерживаемых ISO-кодов.\nДопустимые коды: ${JsonCodec.ISO_LANGUAGES.map(l => l.code).join(", ")}`);
+        return;
+      }
+
       const entries = {};
       for (const [hash, e] of Object.entries(state.refDict.entries)) {
         entries[hash] = { source: e.source, target: "", locations: e.locations, obsolete: false };
@@ -388,11 +463,21 @@
     on("saveBtn", "click", () => saveTargetFile(false));
     on("downloadBtn", "click", () => saveTargetFile(true));
 
-    on("targetLangInput", "input", e => {
+    on("targetLangInput", "change", e => {
       if (!state.targetDict) return;
-      state.targetDict.lang = e.target.value.trim() || "en";
+      const oldLang = state.targetDict.lang;
+      const newLang = JsonCodec.normalizeLangCode(e.target.value, oldLang);
+      state.targetDict.lang = newLang;
+      if (state.targetDict.output_file === `translations_${oldLang}.loc`) {
+        state.targetDict.output_file = `translations_${newLang}.loc`;
+      }
+      if (state.targetFileName === `translations_${oldLang}.json`) {
+        state.targetFileName = `translations_${newLang}.json`;
+      }
       setDirty(true);
+      renderAll();
     });
+
     on("targetOutInput", "input", e => {
       if (!state.targetDict) return;
       state.targetDict.output_file = e.target.value.trim();
@@ -504,7 +589,10 @@
     }
 
     setupDropZone("refCard", (text, name) => loadReferenceFromText(text, name));
-    setupDropZone("targetCard", (text, name) => loadTargetFromText(text, name, null));
+    setupDropZone("targetCard", (text, name) => {
+      if (!confirmDiscardIfDirty("открыть другой словарь")) return;
+      loadTargetFromText(text, name, null);
+    });
 
     renderAll();
   });
