@@ -90,8 +90,8 @@
         </div>
         <div class="file-meta" id="targetMeta">Перетащите сюда <code>translations_en.json</code> или создайте из эталона</div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px">
-          <label style="font-size:0.82rem;color:var(--text-muted)" title="Двухбуквенный код языка ISO 639-1 (например: ru, en, hy, pt, ja)">
-            lang: <input type="text" id="targetLangInput" style="width:68px" disabled>
+          <label style="font-size:0.82rem;color:var(--text-muted)" title="Код языка по стандарту ISO 639 (2-3 строчные латинские буквы для char lang_code[4] и %option)">
+            lang: <select id="targetLangInput" disabled style="min-width:170px"></select>
           </label>
           <label style="font-size:0.82rem;color:var(--text-muted)" title="Имя выходного бинарного файла для LocCompiler.cs">
             output_file: <input type="text" id="targetOutInput" style="width:180px" disabled>
