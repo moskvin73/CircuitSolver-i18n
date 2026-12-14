@@ -1,4 +1,7 @@
 (function () {
+  const ROOT_PATH_KEY = "cs-i18n-project-root";
+  const HELP_OPEN_KEY = "cs-i18n-help-open";
+
   const state = {
     refDict: null,
     refFileName: "",
@@ -8,7 +11,10 @@
     dirty: false,
     activeTab: "entries",
     filterMode: "all",
-    searchQuery: ""
+    searchQuery: "",
+    projectRoot: localStorage.getItem(ROOT_PATH_KEY) || "",
+    batchRunning: false,
+    batchCancel: false
   };
 
   function $(id) {
@@ -38,6 +44,7 @@
     const downloadBtn = $("downloadBtn");
     const createFromRefBtn = $("createFromRefBtn");
     const pruneBtn = $("pruneObsoleteBtn");
+    const batchBtn = $("batchTranslateBtn");
 
     if (state.refDict) {
       const count = Object.keys(state.refDict.entries).length;
@@ -53,7 +60,8 @@
     if (state.targetDict) {
       const entries = Object.values(state.targetDict.entries);
       const total = entries.length;
-      const translated = entries.filter(e => e.target && e.target.trim().length > 0).length;
+      const untranslated = entries.filter(e => !e.target || !e.target.trim()).length;
+      const translated = total - untranslated;
       const errors = entries.filter(e => !JsonCodec.validatePlaceholders(e.source, e.target).ok).length;
       const obsolete = entries.filter(e => e.obsolete).length;
 
@@ -69,6 +77,7 @@
       outInput.disabled = false;
       saveBtn.disabled = false;
       downloadBtn.disabled = false;
+      if (batchBtn) batchBtn.disabled = state.batchRunning || untranslated === 0;
       pruneBtn.classList.toggle("hidden", obsolete === 0);
     } else {
       tgtMeta.textContent = "Перетащите сюда translations_en.json или создайте из эталона";
@@ -76,6 +85,7 @@
       outInput.disabled = true;
       saveBtn.disabled = true;
       downloadBtn.disabled = true;
+      if (batchBtn) batchBtn.disabled = true;
       pruneBtn.classList.add("hidden");
     }
   }
@@ -128,6 +138,29 @@
     }
     renderAll();
   }
+
+    function buildLocationHtml(loc) {
+    const cleanRoot = state.projectRoot.trim().replace(/[\\/]+$/, "").replace(/\\/g, "/");
+    const relFile = String(loc.file || "").replace(/\\/g, "/").replace(/^\/+/, "");
+    const line = loc.line || 1;
+    const vsCopyText = `${relFile}(${line})`;
+
+    let openLinkHtml = "";
+    if (cleanRoot) {
+      const fullPath = cleanRoot.startsWith("/") ? `${cleanRoot}/${relFile}` : `/${cleanRoot}/${relFile}`;
+      const vscodeUri = `vscode://file${encodeURI(fullPath)}:${line}`;
+      openLinkHtml = `<a href="${vscodeUri}" class="loc-link" title="Открыть в VS Code на строке ${line}">↗ Открыть в VS Code</a>`;
+    }
+
+    return `
+      <div class="loc-row">
+        <span class="loc-item">${escapeHtml(relFile)}:${line} — ${escapeHtml(loc.code)}</span>
+        ${openLinkHtml}
+        <button type="button" class="btn btn-sm" data-copy-loc="${escapeHtml(vsCopyText)}"
+                title="Скопировать «${escapeHtml(vsCopyText)}» для быстрого перехода в Visual Studio (Ctrl+T)">📋 VS</button>
+      </div>`;
+  }
+
   function renderEntriesList() {
     const list = $("entriesSection");
     if (!list) return;
@@ -163,21 +196,25 @@
     list.innerHTML = filtered.map(hash => {
       const e = state.targetDict.entries[hash];
       const ph = JsonCodec.validatePlaceholders(e.source, e.target);
-      const locsHtml = e.locations.map(l =>
-        `<div class="loc-item">${escapeHtml(l.file)}:${l.line} — ${escapeHtml(l.code)}</div>`
-      ).join("");
+      const locsHtml = e.locations.map(buildLocationHtml).join("");
 
       return `
         <div class="entry-card ${!ph.ok ? "has-error" : ""} ${e.obsolete ? "is-obsolete" : ""}" data-hash="${hash}">
           <div class="entry-top">
             <div>
-              <span class="hash-code">${hash}</span>
+              <span class="hash-code" title="64-битный FNV-1a хеш от UTF-8 байтов оригинала">${hash}</span>
               ${e.obsolete ? `<span class="pill pill-warn">Устаревший ключ</span>` : ""}
               ${!ph.ok ? `<span class="pill pill-err">${escapeHtml(ph.msg)}</span>` : ""}
             </div>
-            <div style="display:flex;gap:6px">
-              <button type="button" class="btn btn-sm" data-action="translate">🌐 Черновик</button>
-              <button type="button" class="btn btn-sm" data-action="spell">✓ Орфография</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="btn btn-sm" data-action="spell-source"
+                      title="Проверить орфографию исходной русской строки (имена классов C++ и %директивы игнорируются)">✓ Орф. оригинала</button>
+              <button type="button" class="btn btn-sm" data-action="translate"
+                      title="Подставить черновой машинный перевод с сохранением плейсхолдеров {0}, {1}">🌐 Черновик</button>
+              <button type="button" class="btn btn-sm" data-action="spell"
+                      title="Проверить орфографию и грамматику перевода через LanguageTool">✓ Орф. перевода</button>
+              ${e.obsolete ? `<button type="button" class="btn btn-sm" data-action="delete"
+                      title="Удалить эту устаревшую запись из словаря">🗑️ Удалить</button>` : ""}
             </div>
           </div>
           <div class="entry-grid">
@@ -209,200 +246,3 @@
       });
     }
   }
-
-  async function saveTargetFile(forceDownload) {
-    if (!state.targetDict) return;
-    const jsonText = JsonCodec.serializeDictionary(state.targetDict);
-
-    if (!forceDownload && state.targetHandle && state.targetHandle.createWritable) {
-      const writable = await state.targetHandle.createWritable();
-      await writable.write(jsonText);
-      await writable.close();
-      setDirty(false);
-      updateHeaderStats();
-      return;
-    }
-
-    const blob = new Blob([jsonText], { type: "application/json;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = state.targetFileName || `translations_${state.targetDict.lang}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-    setDirty(false);
-    updateHeaderStats();
-  }
-
-  function on(id, ev, fn) {
-    const el = $(id);
-    if (el) el.addEventListener(ev, fn);
-  }
-
-  window.addEventListener("DOMContentLoaded", () => {
-    on("openRefBtn", "click", async () => {
-      try {
-        const res = await pickJsonFile(false);
-        loadReferenceFromText(res.text, res.name);
-      } catch (err) { if (err.message !== "Отменено") alert(err.message); }
-    });
-
-    on("openTargetBtn", "click", async () => {
-      try {
-        const res = await pickJsonFile(true);
-        loadTargetFromText(res.text, res.name, res.handle);
-      } catch (err) { if (err.message !== "Отменено") alert(err.message); }
-    });
-
-    on("createFromRefBtn", "click", () => {
-      if (!state.refDict) return;
-      const newLang = prompt("Введите код нового языка (например: en, pt, ja, de):", "en");
-      if (!newLang || !newLang.trim()) return;
-      const cleanLang = newLang.trim();
-      const entries = {};
-      for (const [hash, e] of Object.entries(state.refDict.entries)) {
-        entries[hash] = { source: e.source, target: "", locations: e.locations, obsolete: false };
-      }
-      state.targetDict = {
-        lang: cleanLang,
-        output_file: `translations_${cleanLang}.loc`,
-        si: JsonCodec.createDefaultSi(),
-        entries
-      };
-      state.targetFileName = `translations_${cleanLang}.json`;
-      state.targetHandle = null;
-      setDirty(true);
-      renderAll();
-    });
-
-    on("pruneObsoleteBtn", "click", () => {
-      if (!state.targetDict) return;
-      for (const [hash, e] of Object.entries(state.targetDict.entries)) {
-        if (e.obsolete) delete state.targetDict.entries[hash];
-      }
-      setDirty(true);
-      renderAll();
-    });
-
-    on("targetLangInput", "input", e => {
-      if (!state.targetDict) return;
-      state.targetDict.lang = e.target.value.trim() || "en";
-      setDirty(true);
-    });
-
-    on("targetOutInput", "input", e => {
-      if (!state.targetDict) return;
-      state.targetDict.output_file = e.target.value.trim();
-      setDirty(true);
-    });
-
-    on("saveBtn", "click", () => saveTargetFile(false));
-    on("downloadBtn", "click", () => saveTargetFile(true));
-
-    document.querySelectorAll(".tab-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        state.activeTab = btn.getAttribute("data-tab");
-        renderAll();
-      });
-    });
-
-    on("filterSelect", "change", e => {
-      state.filterMode = e.target.value;
-      renderEntriesList();
-    });
-
-    on("searchInput", "input", e => {
-      state.searchQuery = e.target.value;
-      renderEntriesList();
-    });
-
-    on("entriesSection", "input", e => {
-      if (e.target.tagName !== "TEXTAREA" || !state.targetDict) return;
-      const card = e.target.closest(".entry-card");
-      const hash = card.getAttribute("data-hash");
-      state.targetDict.entries[hash].target = e.target.value;
-      setDirty(true);
-      updateHeaderStats();
-    });
-
-    on("entriesSection", "click", async e => {
-      const btn = e.target.closest("button[data-action]");
-      if (!btn || !state.targetDict) return;
-      const card = btn.closest(".entry-card");
-      const hash = card.getAttribute("data-hash");
-      const entry = state.targetDict.entries[hash];
-      const ta = card.querySelector("textarea");
-      const fb = card.querySelector("[data-role='feedback']");
-      const action = btn.getAttribute("data-action");
-
-      btn.disabled = true;
-      fb.classList.remove("hidden");
-      fb.textContent = "Обращение к сервису...";
-
-      try {
-        if (action === "translate") {
-          const srcLang = state.refDict ? state.refDict.lang : "ru";
-          const draft = await SpellHelper.translateDraft(entry.source, srcLang, state.targetDict.lang);
-          ta.value = draft;
-          entry.target = draft;
-          setDirty(true);
-          updateHeaderStats();
-          fb.textContent = "Черновик подставлен (проверьте техническую терминологию).";
-        } else if (action === "spell") {
-          const res = await SpellHelper.checkSpelling(ta.value, state.targetDict.lang);
-          if (res.ok) {
-            fb.innerHTML = `<span style="color:var(--ok-fg)">✓ ${escapeHtml(res.note)}</span>`;
-          } else {
-            const details = res.issues.map(i =>
-              `• <b>${escapeHtml(i.badWord)}</b>: ${escapeHtml(i.message)} ${i.suggestions.length ? `(варианты: ${escapeHtml(i.suggestions.join(", "))})` : ""}`
-            ).join("<br>");
-            fb.innerHTML = `<span style="color:var(--err-fg)">${escapeHtml(res.note)}</span><br>${details}`;
-          }
-        }
-      } catch (err) {
-        fb.innerHTML = `<span style="color:var(--err-fg)">Ошибка: ${escapeHtml(err.message)}</span>`;
-      } finally {
-        btn.disabled = false;
-      }
-    });
-
-    window.addEventListener("keydown", e => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        saveTargetFile(false);
-      }
-    });
-
-    window.addEventListener("dragover", e => e.preventDefault());
-    window.addEventListener("drop", e => e.preventDefault());
-
-    function setupDropZone(cardId, onFile) {
-      const el = $(cardId);
-      if (!el) return;
-      el.addEventListener("dragover", e => {
-        e.preventDefault();
-        el.classList.add("dragover");
-      });
-      el.addEventListener("dragleave", () => el.classList.remove("dragover"));
-      el.addEventListener("drop", async e => {
-        e.preventDefault();
-        el.classList.remove("dragover");
-        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-        if (file) {
-          try {
-            onFile(await file.text(), file.name);
-          } catch (err) {
-            alert(err.message);
-          }
-        }
-      });
-    }
-
-    setupDropZone("refCard", (text, name) => loadReferenceFromText(text, name));
-    setupDropZone("targetCard", (text, name) => loadTargetFromText(text, name, null));
-
-    renderAll();
-  });
-})();
-
