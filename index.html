@@ -1,1 +1,251 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CircuitSolver — Архитектура локализации и DFA суффиксов СИ</title>
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/docs.css">
+  <script src="js/theme.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="brand">
+        <span>CircuitSolver</span>
+        <span class="brand-badge">i18n &amp; SI DFA Docs</span>
+      </a>
+      <div class="nav-actions">
+        <a href="editor.html" class="btn btn-primary">📝 Открыть веб-редактор</a>
+        <a href="https://github.com" target="_blank" rel="noopener" class="btn">GitHub</a>
+        <button type="button" class="btn" id="themeToggle">🌙 Тёмная</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <aside class="sidebar">
+      <div class="sidebar-title">Содержание</div>
+      <ul class="toc-list">
+        <li><a href="#overview">1. Обзор архитектуры</a></li>
+        <li><a href="#compile-time">2. Compile-time FNV-1a (i18n.hpp)</a></li>
+        <li><a href="#mloc-format">3. Бинарный формат MLOC v1</a></li>
+        <li><a href="#si-dfa">4. Плоский байтовый DFA СИ</a></li>
+        <li><a href="#resources">5. Ресурсы Windows и Linux</a></li>
+        <li><a href="#workflow">6. Инструменты и добавление языка</a></li>
+      </ul>
+    </aside>
+
+    <article class="docs-content">
+      <section id="overview" class="doc-card">
+        <h1>Подсистема локализации и парсинга единиц СИ в CircuitSolver</h1>
+        <p>
+          Кроссплатформенная библиотека <strong>CircuitSolver</strong> (C++20, пространство имён <code>ma</code>, Windows DLL / GNU/Linux <code>.so</code>) использует архитектуру локализации с нулевым оверхедом на этапе выполнения (zero-copy поиск строк по 64-битным хешам) и табличным байтовым автоматом (DFA) для распознавания приставок и единиц измерения СИ в netlist-файлах.
+        </p>
+
+        <div class="pipeline-flow">
+          <span class="flow-step">1. C++20 код: <code>ma::tr("...")</code></span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-step">2. VCMD-скрипт (VS 2022)</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-step">3. <code>translations_*.json</code> + Веб-редактор</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-step">4. <code>LocCompiler.cs</code> → <code>.loc</code></span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-step">5. Ресурсы DLL / <code>.so</code></span>
+        </div>
+
+        <div class="callout">
+          <strong>Два режима сборки:</strong> без макроса <code>USE_BINARY_LOC</code> библиотека работает напрямую со строковыми литералами в исходном коде (удобно при отладке); при определении <code>USE_BINARY_LOC</code> все литералы сворачиваются в <code>uint64_t</code> на этапе компиляции и не попадают в секцию данных бинарного файла.
+        </div>
+      </section>
+
+      <section id="compile-time" class="doc-card">
+        <h2>2. Compile-time хеширование FNV-1a 64-bit (<code>i18n.hpp</code>)</h2>
+        <p>
+          Идентификатором каждой диагностической строки выступает 64-битный хеш <strong>FNV-1a</strong> от её UTF-8 байтов, вычисляемый на этапе компиляции через <code>consteval</code>:
+        </p>
+<pre><code>consteval uint64_t hash_str(std::string_view sv) noexcept {
+    uint64_t h = 14695981039346656037ULL;
+    for (unsigned char c : sv) {
+        h ^= static_cast&lt;uint64_t&gt;(c);
+        h *= 1099511628211ULL;
+    }
+    return h;
+}</code></pre>
+        <table class="spec-table">
+          <thead>
+            <tr>
+              <th>Функция API</th>
+              <th>Режим разработки (<code>#ifndef USE_BINARY_LOC</code>)</th>
+              <th>Релизный режим (<code>#ifdef USE_BINARY_LOC</code>)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>ma::tr("...")</code></td>
+              <td><code>DevLiteral → std::string_view</code> (возвращает исходный литерал)</td>
+              <td><code>LocKey (uint64_t) → std::string_view</code> (zero-copy из активного <code>.loc</code>)</td>
+            </tr>
+            <tr>
+              <td><code>ma::tr_str("...")</code></td>
+              <td><code>DevLiteral → std::string</code></td>
+              <td><code>LocKey → std::string</code></td>
+            </tr>
+            <tr>
+              <td><code>ma::tr("...", args...)</code></td>
+              <td><code>std::format_string&lt;Args...&gt; → std::string</code></td>
+              <td><code>LocKey + std::vformat → std::string</code></td>
+            </tr>
+            <tr>
+              <td>Суффиксы СИ</td>
+              <td><code>ma::match_si_suffix_dev(sv, allow_ru)</code></td>
+              <td><code>ma::match_si_suffix(sv)</code> по плоскому байтовому DFA из <code>.loc</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+      <section id="mloc-format" class="doc-card">
+        <h2>3. Бинарный формат словаря <code>MLOC v1</code> (<code>loc_storage.hpp</code>)</h2>
+        <p>
+          Компилятор <code>LocCompiler.cs</code> преобразует JSON-словарь в плоский выровненный бинарный файл <code>.loc</code>, пригодный для прямого отображения в память (zero-copy) без десериализации и динамических аллокаций при загрузке.
+        </p>
+
+        <h3>Структура файла (<code>#pragma pack(push, 1)</code>)</h3>
+        <table class="spec-table">
+          <thead>
+            <tr>
+              <th>Секция</th>
+              <th>Размер</th>
+              <th>Описание</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>LocHeader</code></td>
+              <td><code>24 байта</code></td>
+              <td>
+                <code>uint32_t magic = 0x434F4C4D</code> (<code>"MLOC"</code>), <code>uint16_t version = 1</code>, <code>uint16_t flags</code>,
+                <code>uint32_t count</code> (число строк <code>N</code>), <code>uint32_t dfa_state_count</code> (число состояний <code>S</code>),
+                <code>uint32_t pool_size</code> (байт), <code>char lang_code[4]</code> (например, <code>"en\0\0"</code>, <code>"ru\0\0"</code>).
+              </td>
+            </tr>
+            <tr>
+              <td>Таблица <code>LocEntry[N]</code></td>
+              <td><code>N × 16 байт</code></td>
+              <td>
+                Отсортирована по возрастанию <code>uint64_t hash</code> для бинарного поиска <code>std::lower_bound</code> за <code>O(log N)</code>.
+                Каждая запись содержит: <code>uint64_t hash</code>, <code>uint32_t offset</code>, <code>uint32_t length</code>.
+              </td>
+            </tr>
+            <tr>
+              <td>UTF-8 пул строк</td>
+              <td><code>pool_size байт</code></td>
+              <td>Непрерывный массив UTF-8 строк (без обязательных нуль-терминаторов, длина берётся из <code>LocEntry::length</code>).</td>
+            </tr>
+            <tr>
+              <td><code>accept_slot[S]</code></td>
+              <td><code>S байт</code></td>
+              <td>
+                Таблица принимающих состояний DFA: <code>0..12</code> — слоты приставок <code>E..a</code>,
+                <code>13</code> — чистая единица измерения (множитель <code>1.0</code>), <code>255</code> — не принимающее состояние.
+              </td>
+            </tr>
+            <tr>
+              <td><code>transitions[S][256]</code></td>
+              <td><code>S × 512 байт</code></td>
+              <td>Плоская матрица переходов <code>uint16_t</code> по каждому байту UTF-8 (состояние <code>0</code> — тупик/ошибка).</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="si-dfa" class="doc-card">
+        <h2>4. Плоский байтовый DFA для приставок и единиц СИ</h2>
+        <p>
+          Распознавание инженерных суффиксов (например, <code>8.854pF</code>, <code>0.4kV</code>, <code>250Ohm</code>, <code>10кОм</code>, <code>4.7мкФ</code>) работает напрямую по байтам UTF-8 без декодирования кодовых точек на этапе сканирования:
+        </p>
+        <ul>
+          <li><strong>13 слотов приставок (<code>0..12</code>)</strong>: <code>E</code> (10<sup>18</sup>), <code>P</code> (10<sup>15</sup>), <code>T</code> (10<sup>12</sup>), <code>G</code> (10<sup>9</sup>), <code>M</code> (10<sup>6</sup>, включая <code>meg</code>), <code>k</code> (10<sup>3</sup>), <code>mil</code> (25.4×10<sup>−6</sup>), <code>m</code> (10<sup>−3</sup>), <code>u</code> (10<sup>−6</sup>, включая <code>µ</code>/<code>мк</code>), <code>n</code> (10<sup>−9</sup>), <code>p</code> (10<sup>−12</sup>), <code>f</code> (10<sup>−15</sup>), <code>a</code> (10<sup>−18</sup>).</li>
+          <li><strong>Слот <code>13</code> (чистая единица)</strong>: единица измерения без приставки (<code>Hz</code>, <code>V</code>, <code>A</code>, <code>Ohm</code>, <code>S</code>, <code>Гц</code>, <code>Ом</code> и т.д.).</li>
+          <li><strong>Объединение EN + локальный словарь</strong>: <code>LocCompiler.cs</code> встраивает базовую таблицу EN (7282 состояния DFA) и объединяет её с локальными приставками и единицами (включая смешанные пары вида приставка + единица).</li>
+        </ul>
+
+        <h3>Интеграция с лексером RE/flex (<code>%option unicode</code>)</h3>
+        <p>
+          После считывания числовой мантиссы и экспоненты лексер переходит в стартовое состояние <code>&lt;NUM_SUFFIX&gt;</code>, захватывает буквенную последовательность правилом <code>\p{L}+</code> и передаёт её в <code>ma::match_si_suffix</code>:
+        </p>
+<pre><code>&lt;NUM_SUFFIX&gt;{
+  \p{L}+ {
+    if (auto si = ma::match_si_suffix(str())) {
+      matcher().less(num_len_ + si-&gt;consumed);
+      return Parser::make_NUMBER(num_val_ * si-&gt;multiplier, loc());
+    }
+    matcher().less(num_len_);
+    return Parser::make_NUMBER(num_val_, loc());
+  }
+}</code></pre>
+        <p>
+          Принцип <strong>longest-match</strong> с откатом <code>matcher().less(...)</code> гарантирует, что хвост идентификатора (например, <code>Uн_220кВ</code>) не отрывается от имени переменной, а неизвестные символы после числа корректно возвращаются в поток токенов.
+        </p>
+      </section>
+
+      <section id="resources" class="doc-card">
+        <h2>5. Кроссплатформенная загрузка ресурсов (Windows / Linux)</h2>
+        <p>
+          В библиотеке отсутствует жёстко зашитый <code>enum class Language</code>. Все скомпилированные словари <code>.loc</code> встраиваются в бинарный образ библиотеки и автоматически обнаруживаются при её инициализации:
+        </p>
+
+        <table class="spec-table">
+          <thead>
+            <tr>
+              <th>Платформа</th>
+              <th>Механизм встраивания</th>
+              <th>Автообнаружение при загрузке</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Windows (<code>.dll</code>)</strong></td>
+              <td>Ресурсы типа <code>LOC_DICT</code> в файле <code>CircuitSolver.rc</code>.</td>
+              <td>Перечисление через <code>EnumResourceNamesW(hMod, L"LOC_DICT", ...)</code> + <code>FindResourceW</code> / <code>LockResource</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>GNU/Linux (<code>.so</code>)</strong></td>
+              <td>Ассемблерная директива <code>.incbin</code> в пользовательской ELF-секции <code>.loc_dicts</code>.</td>
+              <td>Функция инициализации с атрибутом <code>__attribute__((constructor))</code> сканирует диапазон <code>__start_loc_dicts .. __stop_loc_dicts</code> по сигнатуре <code>"MLOC"</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p>
+          По умолчанию при старте активируется словарь <code>"en"</code>. Переключение языка во время работы выполняется через <code>ma::set_language(std::string_view)</code> или C-экспорт <code>SetDllLanguage(const char*)</code> (например, <code>SetDllLanguage("ru")</code>).
+        </p>
+      </section>
+
+      <section id="workflow" class="doc-card">
+        <h2>6. Инструментарий и добавление нового языка</h2>
+        <ol>
+          <li>
+            <strong>Извлечение ключей (VCMD-скрипт в VS 2022)</strong>: при добавлении новых вызовов <code>ma::tr(...)</code> или <code>ma::tr_str(...)</code> в C++ коде скрипт сканирует проект, вычисляет FNV-1a 64-bit хеши, проверяет отсутствие коллизий и обновляет эталонный <code>loc/translations_ru.json</code> с сохранением <code>"lang"</code>, <code>"output_file"</code> и секции <code>"si"</code>.
+          </li>
+          <li>
+            <strong>Перевод и настройка единиц СИ (<a href="editor.html">веб-редактор</a>)</strong>:
+            откройте <code>translations_ru.json</code> как эталон в веб-редакторе, создайте новый язык (или синхронизируйте существующий <code>translations_xx.json</code>), переведите строки с проверкой орфографии и плейсхолдеров <code>{0}</code>, <code>{1}</code>, а при необходимости задайте локальные приставки/единицы на вкладке <em>«Приставки и единицы СИ»</em>.
+          </li>
+          <li>
+            <strong>Компиляция в бинарный формат (<code>LocCompiler.cs</code>)</strong>:
+<pre><code>LocCompiler.exe loc\translations_ru.json loc\translations_ru.loc</code></pre>
+            Компилятор валидирует hex-хеши, совпадение плейсхолдеров, объединяет базовый EN DFA с локальными суффиксами и формирует готовый файл <code>.loc</code> для включения в ресурсы сборки.
+          </li>
+        </ol>
+
+        <div class="callout">
+          Перейти к редактированию словарей: <a href="editor.html"><strong>Открыть CircuitSolver i18n Editor →</strong></a>
+        </div>
+      </section>
+    </article>
+  </div>
+</body>
+</html>
 
