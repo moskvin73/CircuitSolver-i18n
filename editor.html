@@ -134,18 +134,18 @@
 
   <!-- Модальное окно выбора языка при создании из эталона -->
   <div id="createLangModal" class="modal-overlay" hidden>
-    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="create-lang-title">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="createLangTitle">
       <div class="modal-header">
-        <h3 id="create-lang-title">Создать словарь из эталона</h3>
+        <h3 id="createLangTitle">Создать словарь из эталона</h3>
       </div>
       <div class="modal-body">
-        <label for="create-lang-select" class="modal-label">Выберите целевой язык (ISO 639):</label>
-        <select id="create-lang-select" class="modal-select"></select>
-        <p class="modal-hint">Будет создан пустой шаблон с ключами, плейсхолдерами и базовой структурой СИ из эталонного файла.</p>
+        <label for="createLangSelect" class="modal-label">Выберите язык (ISO 639):</label>
+        <select id="createLangSelect" class="modal-select"></select>
+        <p class="modal-hint">Будет создан шаблон словаря с ключами и базовой структурой СИ из эталона.</p>
       </div>
       <div class="modal-footer">
-        <button type="button" id="btn-create-lang-cancel" class="btn btn-secondary">Отмена</button>
-        <button type="button" id="btn-create-lang-ok" class="btn btn-primary">OK</button>
+        <button type="button" id="createLangCancelBtn" class="btn btn-sm">Отмена</button>
+        <button type="button" id="createLangOkBtn" class="btn btn-sm btn-primary">OK</button>
       </div>
     </div>
   </div>
