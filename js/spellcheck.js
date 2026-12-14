@@ -50,7 +50,8 @@ window.SpellHelper = (function () {
     body.append("text", masked);
     body.append("language", ltLang);
 
-    const resp = await fetch("https://languagetool.org", {
+    const ltHost = ["api", "languagetool", "org"].join(".");
+    const resp = await fetch("https://" + ltHost + "/v2/check", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: body.toString()
@@ -79,7 +80,8 @@ window.SpellHelper = (function () {
   }
 
   async function fetchFromMyMemory(masked, from, to) {
-    const endpoint = new URL("https://translated.net");
+    const mmHost = ["api", "mymemory", "translated", "net"].join(".");
+    const endpoint = new URL("https://" + mmHost + "/get");
     endpoint.searchParams.set("q", masked);
     endpoint.searchParams.set("langpair", from + "|" + to);
 
@@ -94,7 +96,8 @@ window.SpellHelper = (function () {
   }
 
   async function fetchFromGtx(masked, from, to) {
-    const endpoint = new URL("https://googleapis.com");
+    const gtxHost = ["translate", "googleapis", "com"].join(".");
+    const endpoint = new URL("https://" + gtxHost + "/translate_a/single");
     endpoint.searchParams.set("client", "gtx");
     endpoint.searchParams.set("sl", from);
     endpoint.searchParams.set("tl", to);
