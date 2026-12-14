@@ -246,3 +246,266 @@
       });
     }
   }
+
+    async function saveTargetFile(forceDownload) {
+    if (!state.targetDict) return;
+    const jsonText = JsonCodec.serializeDictionary(state.targetDict);
+
+    if (!forceDownload && state.targetHandle && state.targetHandle.createWritable) {
+      const writable = await state.targetHandle.createWritable();
+      await writable.write(jsonText);
+      await writable.close();
+      setDirty(false);
+      updateHeaderStats();
+      return;
+    }
+
+    const blob = new Blob([jsonText], { type: "application/json;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = state.targetFileName || `translations_${state.targetDict.lang}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setDirty(false);
+    updateHeaderStats();
+  }
+
+  async function runBatchTranslate() {
+    if (!state.targetDict || state.batchRunning) return;
+    const keys = Object.keys(state.targetDict.entries).sort().filter(h => {
+      const t = state.targetDict.entries[h].target;
+      return !t || !t.trim();
+    });
+    if (keys.length === 0) return;
+
+    state.batchRunning = true;
+    state.batchCancel = false;
+    updateHeaderStats();
+
+    const bar = $("batchProgressBar");
+    const statusTxt = $("batchStatusText");
+    bar.classList.remove("hidden");
+
+    const srcLang = state.refDict ? state.refDict.lang : "ru";
+    const tgtLang = state.targetDict.lang;
+    let done = 0;
+
+    for (const hash of keys) {
+      if (state.batchCancel) break;
+      statusTxt.textContent = `Пакетный перевод (${srcLang} → ${tgtLang}): ${done + 1} из ${keys.length}...`;
+      try {
+        const draft = await SpellHelper.translateDraft(state.targetDict.entries[hash].source, srcLang, tgtLang);
+        state.targetDict.entries[hash].target = draft;
+        setDirty(true);
+      } catch (err) {
+        statusTxt.textContent = `Ошибка на ключе ${hash}: ${err.message}`;
+        break;
+      }
+      done++;
+      if (done % 5 === 0) renderEntriesList();
+      await new Promise(r => setTimeout(r, 320));
+    }
+
+    state.batchRunning = false;
+    bar.classList.add("hidden");
+    renderAll();
+  }
+
+  function on(id, ev, fn) {
+    const el = $(id);
+    if (el) el.addEventListener(ev, fn);
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    const helpPanel = $("helpPanel");
+    if (helpPanel && localStorage.getItem(HELP_OPEN_KEY) === "1") {
+      helpPanel.classList.remove("hidden");
+    }
+    function setHelpOpen(open) {
+      if (!helpPanel) return;
+      helpPanel.classList.toggle("hidden", !open);
+      localStorage.setItem(HELP_OPEN_KEY, open ? "1" : "0");
+    }
+    on("helpToggleBtn", "click", () => setHelpOpen(helpPanel.classList.contains("hidden")));
+    on("helpCloseBtn", "click", () => setHelpOpen(false));
+
+    const rootInp = $("projectRootInput");
+    if (rootInp) {
+      rootInp.value = state.projectRoot;
+      rootInp.addEventListener("input", e => {
+        state.projectRoot = e.target.value;
+        localStorage.setItem(ROOT_PATH_KEY, state.projectRoot);
+        if (state.activeTab === "entries") renderEntriesList();
+      });
+    }
+
+    on("openRefBtn", "click", async () => {
+      try {
+        const res = await pickJsonFile(false);
+        loadReferenceFromText(res.text, res.name);
+      } catch (err) { if (err.message !== "Отменено") alert(err.message); }
+    });
+
+    on("openTargetBtn", "click", async () => {
+      try {
+        const res = await pickJsonFile(true);
+        loadTargetFromText(res.text, res.name, res.handle);
+      } catch (err) { if (err.message !== "Отменено") alert(err.message); }
+    });
+
+    on("createFromRefBtn", "click", () => {
+      if (!state.refDict) return;
+      const newLang = prompt("Введите код нового языка (например: en, hy, pt, ja, de):", "hy");
+      if (!newLang || !newLang.trim()) return;
+      const cleanLang = newLang.trim();
+      const entries = {};
+      for (const [hash, e] of Object.entries(state.refDict.entries)) {
+        entries[hash] = { source: e.source, target: "", locations: e.locations, obsolete: false };
+      }
+      state.targetDict = {
+        lang: cleanLang,
+        output_file: `translations_${cleanLang}.loc`,
+        si: JsonCodec.createDefaultSi(),
+        entries
+      };
+      state.targetFileName = `translations_${cleanLang}.json`;
+      state.targetHandle = null;
+      setDirty(true);
+      renderAll();
+    });
+
+    on("pruneObsoleteBtn", "click", () => {
+      if (!state.targetDict) return;
+      for (const [hash, e] of Object.entries(state.targetDict.entries)) {
+        if (e.obsolete) delete state.targetDict.entries[hash];
+      }
+      setDirty(true);
+      renderAll();
+    });
+
+    on("batchTranslateBtn", "click", runBatchTranslate);
+    on("batchStopBtn", "click", () => { state.batchCancel = true; });
+    on("saveBtn", "click", () => saveTargetFile(false));
+    on("downloadBtn", "click", () => saveTargetFile(true));
+
+    on("targetLangInput", "input", e => {
+      if (!state.targetDict) return;
+      state.targetDict.lang = e.target.value.trim() || "en";
+      setDirty(true);
+    });
+    on("targetOutInput", "input", e => {
+      if (!state.targetDict) return;
+      state.targetDict.output_file = e.target.value.trim();
+      setDirty(true);
+    });
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.activeTab = btn.getAttribute("data-tab");
+        renderAll();
+      });
+    });
+
+    on("filterSelect", "change", e => { state.filterMode = e.target.value; renderEntriesList(); });
+    on("searchInput", "input", e => { state.searchQuery = e.target.value; renderEntriesList(); });
+
+    on("entriesSection", "input", e => {
+      if (e.target.tagName !== "TEXTAREA" || !state.targetDict) return;
+      const hash = e.target.closest(".entry-card").getAttribute("data-hash");
+      state.targetDict.entries[hash].target = e.target.value;
+      setDirty(true);
+      updateHeaderStats();
+    });
+
+    on("entriesSection", "click", async e => {
+      const copyBtn = e.target.closest("button[data-copy-loc]");
+      if (copyBtn) {
+        const text = copyBtn.getAttribute("data-copy-loc");
+        await navigator.clipboard.writeText(text);
+        const orig = copyBtn.textContent;
+        copyBtn.textContent = "✓ Скопировано";
+        setTimeout(() => { copyBtn.textContent = orig; }, 1200);
+        return;
+      }
+
+      const btn = e.target.closest("button[data-action]");
+      if (!btn || !state.targetDict) return;
+      const card = btn.closest(".entry-card");
+      const hash = card.getAttribute("data-hash");
+      const entry = state.targetDict.entries[hash];
+      const ta = card.querySelector("textarea");
+      const fb = card.querySelector("[data-role='feedback']");
+      const action = btn.getAttribute("data-action");
+
+      if (action === "delete") {
+        delete state.targetDict.entries[hash];
+        setDirty(true);
+        renderAll();
+        return;
+      }
+
+      btn.disabled = true;
+      fb.classList.remove("hidden");
+      fb.textContent = "Обращение к сервису...";
+
+      try {
+        if (action === "translate") {
+          const srcLang = state.refDict ? state.refDict.lang : "ru";
+          const draft = await SpellHelper.translateDraft(entry.source, srcLang, state.targetDict.lang);
+          ta.value = draft;
+          entry.target = draft;
+          setDirty(true);
+          updateHeaderStats();
+          fb.textContent = "Черновик подставлен (проверьте техническую терминологию).";
+        } else if (action === "spell" || action === "spell-source") {
+          const isSrc = action === "spell-source";
+          const textToCheck = isSrc ? entry.source : ta.value;
+          const langToCheck = isSrc ? (state.refDict ? state.refDict.lang : "ru") : state.targetDict.lang;
+          const res = await SpellHelper.checkSpelling(textToCheck, langToCheck, isSrc);
+          if (res.ok) {
+            fb.innerHTML = `<span style="color:var(--ok-fg)">✓ ${escapeHtml(res.note)}</span>`;
+          } else {
+            const details = res.issues.map(i =>
+              `• <b>${escapeHtml(i.badWord)}</b>: ${escapeHtml(i.message)} ${i.suggestions.length ? `(варианты: ${escapeHtml(i.suggestions.join(", "))})` : ""}`
+            ).join("<br>");
+            fb.innerHTML = `<span style="color:var(--err-fg)">${escapeHtml(res.note)}</span><br>${details}`;
+          }
+        }
+      } catch (err) {
+        fb.innerHTML = `<span style="color:var(--err-fg)">Ошибка: ${escapeHtml(err.message)}</span>`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    window.addEventListener("keydown", e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        saveTargetFile(false);
+      }
+    });
+
+    window.addEventListener("dragover", e => e.preventDefault());
+    window.addEventListener("drop", e => e.preventDefault());
+
+    function setupDropZone(cardId, onFile) {
+      const el = $(cardId);
+      if (!el) return;
+      el.addEventListener("dragover", e => { e.preventDefault(); el.classList.add("dragover"); });
+      el.addEventListener("dragleave", () => el.classList.remove("dragover"));
+      el.addEventListener("drop", async e => {
+        e.preventDefault();
+        el.classList.remove("dragover");
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) onFile(await file.text(), file.name);
+      });
+    }
+
+    setupDropZone("refCard", (text, name) => loadReferenceFromText(text, name));
+    setupDropZone("targetCard", (text, name) => loadTargetFromText(text, name, null));
+
+    renderAll();
+  });
+})();
