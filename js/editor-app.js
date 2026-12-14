@@ -230,7 +230,6 @@
     setDirty(false);
     updateHeaderStats();
   }
-
   window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("openRefBtn").addEventListener("click", async () => {
       try {
@@ -367,25 +366,26 @@
       }
     });
 
+    // Блокируем стандартное открытие JSON в новой вкладке при перетаскивании мимо карточек
+    window.addEventListener("dragover", e => e.preventDefault());
+    window.addEventListener("drop", e => e.preventDefault());
+
     function setupDropZone(cardId, onFile) {
       const el = document.getElementById(cardId);
       if (!el) return;
-      el.addEventListener("dragover", e => {
-        e.preventDefault();
-        el.classList.add("dragover");
-      });
+      el.addEventListener("dragover", e => { e.preventDefault(); el.classList.add("dragover"); });
       el.addEventListener("dragleave", () => el.classList.remove("dragover"));
       el.addEventListener("drop", async e => {
         e.preventDefault();
         el.classList.remove("dragover");
         const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-        if (!file) return;
-        try {
-          const text = await file.text();
-          onFile(text, file.name);
-        } catch (err) {
-          alert(err.message);
-        }
+        if (file) onFile(await file.text(), file.name);
       });
     }
 
+    setupDropZone("refCard", (text, name) => loadReferenceFromText(text, name));
+    setupDropZone("targetCard", (text, name) => loadTargetFromText(text, name, null));
+
+    renderAll();
+  });
+})();
