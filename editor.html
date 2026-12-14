@@ -12,29 +12,67 @@
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a href="index.html" class="brand">
+      <a href="index.html" class="brand" title="Перейти на страницу архитектуры и документации">
         <span>CircuitSolver</span>
         <span class="brand-badge">i18n Editor</span>
       </a>
       <div class="nav-actions">
-        <span id="dirtyBadge" class="pill pill-warn hidden">● Есть несохранённые правки</span>
-        <button type="button" class="btn btn-primary" id="saveBtn" disabled>💾 Сохранить (Ctrl+S)</button>
-        <button type="button" class="btn" id="downloadBtn" disabled>⬇️ Скачать JSON</button>
-        <a href="index.html" class="btn">📖 Документация</a>
-        <a href="https://github.com" target="_blank" rel="noopener" class="btn" id="githubRepoLink">GitHub</a>
-        <button type="button" class="btn" id="themeToggle">🌙 Тёмная</button>
+        <span id="dirtyBadge" class="pill pill-warn hidden" title="В словаре есть несохранённые изменения">● Есть несохранённые правки</span>
+        <button type="button" class="btn btn-primary" id="saveBtn" disabled
+                title="Перезаписать открытый файл напрямую на диске (Chrome/Edge) или скачать, если файл был перетащен мышкой">💾 Сохранить (Ctrl+S)</button>
+        <button type="button" class="btn" id="downloadBtn" disabled
+                title="Всегда скачивать новую копию JSON-файла в папку «Загрузки» (в кодировке UTF-8 без BOM)">⬇️ Скачать JSON</button>
+        <button type="button" class="btn" id="helpToggleBtn"
+                title="Показать или скрыть краткую инструкцию по работе с редактором">❓ Справка</button>
+        <a href="index.html" class="btn" title="Подробная документация по формату MLOC v1 и DFA">📖 Документация</a>
+        <a href="https://github.com" id="githubRepoLink" target="_blank" rel="noopener" class="btn"
+           title="Открыть репозиторий проекта на GitHub">GitHub</a>
+        <button type="button" class="btn" id="themeToggle" title="Переключить светлую и тёмную тему">🌙 Тёмная</button>
       </div>
     </div>
   </header>
 
   <main class="container">
+    <section id="helpPanel" class="help-panel hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong>Краткая справка по работе с редактором словарей</strong>
+        <button type="button" class="btn btn-sm" id="helpCloseBtn" title="Свернуть справку">✕ Свернуть</button>
+      </div>
+      <div class="help-grid">
+        <div class="help-block">
+          <h4>1. Два режима открытия файлов</h4>
+          <ul>
+            <li><strong>Один файл:</strong> откройте <code>translations_xx.json</code> в правой карточке и редактируйте перевод.</li>
+            <li><strong>Эталон + Целевой:</strong> загрузите свежий <code>translations_ru.json</code> слева, а перевод справа — новые ключи добавятся автоматически, а удалённые из кода пометятся как <em>«Устаревший ключ»</em>.</li>
+          </ul>
+        </div>
+        <div class="help-block">
+          <h4>2. Перевод и проверка текста</h4>
+          <ul>
+            <li><strong>🌐 Черновик / Перевести все пустые:</strong> машинный перевод с автоматической защитой плейсхолдеров <code>{0}</code>, <code>{1}</code>. Всегда проверяйте технические термины C++!</li>
+            <li><strong>✓ Орфография:</strong> проверяет текст через LanguageTool (у оригинала автоматически игнорируются имена классов и <code>%директивы</code>).</li>
+          </ul>
+        </div>
+        <div class="help-block">
+          <h4>3. Сохранение и переход к коду</h4>
+          <ul>
+            <li><strong>💾 Сохранить (Ctrl+S):</strong> перезаписывает файл прямо в исходной папке (если открыт через кнопку <em>«Открыть словарь»</em>).</li>
+            <li><strong>⬇️ Скачать JSON:</strong> сохраняет копию файла через загрузки браузера.</li>
+            <li>Укажите <strong>папку проекта на ПК</strong>, чтобы открывать исходники в VS Code на нужной строке или копировать <code>Файл(строка)</code> для VS 2022 (<code>Ctrl+T</code>).</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
     <section class="files-bar">
       <div class="file-card" id="refCard">
         <div class="file-card-header">
           <span class="file-role">1. Эталонный словарь (необязательно)</span>
           <div style="display:flex;gap:6px">
-            <button type="button" class="btn btn-sm" id="openRefBtn">📂 Открыть эталон</button>
-            <button type="button" class="btn btn-sm" id="createFromRefBtn" disabled>➕ Создать язык из эталона</button>
+            <button type="button" class="btn btn-sm" id="openRefBtn"
+                    title="Загрузить эталонный translations_ru.json для синхронизации ключей">📂 Открыть эталон</button>
+            <button type="button" class="btn btn-sm" id="createFromRefBtn" disabled
+                    title="Создать новый пустой словарь для любого языка (en, hy, pt, ja, de...) на основе эталона">➕ Создать язык из эталона</button>
           </div>
         </div>
         <div class="file-meta" id="refMeta">Перетащите сюда <code>translations_ru.json</code> или нажмите «Открыть эталон»</div>
@@ -44,17 +82,22 @@
         <div class="file-card-header">
           <span class="file-role">2. Целевой словарь (редактируемый)</span>
           <div style="display:flex;gap:6px">
-            <button type="button" class="btn btn-sm btn-primary" id="openTargetBtn">📂 Открыть словарь</button>
-            <button type="button" class="btn btn-sm hidden" id="pruneObsoleteBtn">🧹 Удалить устаревшие</button>
+            <button type="button" class="btn btn-sm btn-primary" id="openTargetBtn"
+                    title="Открыть файл словаря для редактирования (через диалог выбора сохраняется прямая запись на диск)">📂 Открыть словарь</button>
+            <button type="button" class="btn btn-sm hidden" id="pruneObsoleteBtn"
+                    title="Удалить из словаря все записи, которых больше нет в эталонном файле">🧹 Удалить устаревшие</button>
           </div>
         </div>
         <div class="file-meta" id="targetMeta">Перетащите сюда <code>translations_en.json</code> или создайте из эталона</div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px">
-          <label style="font-size:0.82rem;color:var(--text-muted)">
-            lang: <input type="text" id="targetLangInput" style="width:72px" disabled>
+          <label style="font-size:0.82rem;color:var(--text-muted)" title="Двухбуквенный код языка ISO 639-1 (например: ru, en, hy, pt, ja)">
+            lang: <input type="text" id="targetLangInput" style="width:68px" disabled>
           </label>
-          <label style="font-size:0.82rem;color:var(--text-muted)">
-            output_file: <input type="text" id="targetOutInput" style="width:190px" disabled>
+          <label style="font-size:0.82rem;color:var(--text-muted)" title="Имя выходного бинарного файла для LocCompiler.cs">
+            output_file: <input type="text" id="targetOutInput" style="width:180px" disabled>
+          </label>
+          <label style="font-size:0.82rem;color:var(--text-muted)" title="Локальный путь к папке исходников C++ на вашем ПК (хранится только в браузере, для ссылок на код)">
+            Папка проекта: <input type="text" id="projectRootInput" placeholder="Напр. D:/Projects/CircuitSolver" style="width:210px">
           </label>
         </div>
       </div>
@@ -62,20 +105,28 @@
 
     <section class="toolbar">
       <div class="tabs">
-        <button type="button" class="tab-btn active" data-tab="entries">📝 Строки перевода</button>
-        <button type="button" class="tab-btn" data-tab="si">⚡ Приставки и единицы СИ</button>
+        <button type="button" class="tab-btn active" data-tab="entries" title="Редактирование диагностических сообщений">📝 Строки перевода</button>
+        <button type="button" class="tab-btn" data-tab="si" title="Настройка 13 слотов приставок СИ (E..a), единиц измерения и проверка суффиксов">⚡ Приставки и единицы СИ</button>
       </div>
 
       <div class="filters" id="entriesFilters">
-        <select id="filterSelect">
+        <button type="button" class="btn btn-sm" id="batchTranslateBtn" disabled
+                title="Автоматически перевести все строки с пустым полем перевода (с защитой плейсхолдеров {0})">🌐 Перевести все пустые</button>
+        <select id="filterSelect" title="Фильтр отображаемых строк">
           <option value="all">Все строки</option>
           <option value="untranslated">Без перевода (пустой target)</option>
           <option value="errors">Ошибки плейсхолдеров {0}</option>
           <option value="obsolete">Устаревшие ключи</option>
         </select>
-        <input type="text" id="searchInput" placeholder="Поиск по тексту, хешу или файлу..." style="min-width:250px">
+        <input type="text" id="searchInput" placeholder="Поиск по тексту, хешу или файлу..." style="min-width:230px"
+               title="Фильтровать по тексту оригинала, перевода, 16-значному хешу или имени файла">
       </div>
     </section>
+
+    <div id="batchProgressBar" class="batch-bar hidden">
+      <span id="batchStatusText">Перевод...</span>
+      <button type="button" class="btn btn-sm" id="batchStopBtn" title="Остановить пакетный перевод">⏹ Стоп</button>
+    </div>
 
     <section id="entriesSection" class="entries-list"></section>
     <section id="siSection" class="si-panel hidden"></section>
@@ -87,4 +138,3 @@
   <script src="js/editor-app.js"></script>
 </body>
 </html>
-
