@@ -11,32 +11,42 @@
     searchQuery: ""
   };
 
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function escapeHtml(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
   function setDirty(flag) {
     state.dirty = flag;
-    const badge = document.getElementById("dirtyBadge");
-    if (badge) {
-      badge.classList.toggle("hidden", !flag);
-    }
+    const badge = $("dirtyBadge");
+    if (badge) badge.classList.toggle("hidden", !flag);
   }
 
   function updateHeaderStats() {
-    const refMeta = document.getElementById("refMeta");
-    const tgtMeta = document.getElementById("targetMeta");
-    const langInput = document.getElementById("targetLangInput");
-    const outInput = document.getElementById("targetOutInput");
-    const saveBtn = document.getElementById("saveBtn");
-    const downloadBtn = document.getElementById("downloadBtn");
-    const createFromRefBtn = document.getElementById("createFromRefBtn");
-    const pruneBtn = document.getElementById("pruneObsoleteBtn");
+    const refMeta = $("refMeta");
+    const tgtMeta = $("targetMeta");
+    const langInput = $("targetLangInput");
+    const outInput = $("targetOutInput");
+    const saveBtn = $("saveBtn");
+    const downloadBtn = $("downloadBtn");
+    const createFromRefBtn = $("createFromRefBtn");
+    const pruneBtn = $("pruneObsoleteBtn");
 
     if (state.refDict) {
       const count = Object.keys(state.refDict.entries).length;
-      refMeta.innerHTML = `<span class="pill pill-ok">${state.refFileName}</span>
-        <span class="pill">lang: ${state.refDict.lang}</span>
+      refMeta.innerHTML = `<span class="pill pill-ok">${escapeHtml(state.refFileName)}</span>
+        <span class="pill">lang: ${escapeHtml(state.refDict.lang)}</span>
         <span class="pill">ключей: ${count}</span>`;
       createFromRefBtn.disabled = false;
     } else {
-      refMeta.textContent = "Файл эталона не выбран (опционально — для синхронизации новых ключей)";
+      refMeta.textContent = "Перетащите сюда translations_ru.json или нажмите «Открыть эталон»";
       createFromRefBtn.disabled = true;
     }
 
@@ -48,7 +58,7 @@
       const obsolete = entries.filter(e => e.obsolete).length;
 
       tgtMeta.innerHTML = `
-        <span class="pill pill-ok">${state.targetFileName || "новый словарь"}</span>
+        <span class="pill pill-ok">${escapeHtml(state.targetFileName || "новый словарь")}</span>
         <span class="pill">переведено: ${translated} / ${total}</span>
         ${errors > 0 ? `<span class="pill pill-err">ошибок: ${errors}</span>` : ""}
         ${obsolete > 0 ? `<span class="pill pill-warn">устаревших: ${obsolete}</span>` : ""}
@@ -61,7 +71,7 @@
       downloadBtn.disabled = false;
       pruneBtn.classList.toggle("hidden", obsolete === 0);
     } else {
-      tgtMeta.textContent = "Откройте существующий translations_*.json или создайте из эталона";
+      tgtMeta.textContent = "Перетащите сюда translations_en.json или создайте из эталона";
       langInput.disabled = true;
       outInput.disabled = true;
       saveBtn.disabled = true;
@@ -70,14 +80,14 @@
     }
   }
 
-  async function pickJsonFile(preferFsApi) {
+  function pickJsonFile(preferFsApi) {
     if (preferFsApi && window.showOpenFilePicker) {
-      const [handle] = await window.showOpenFilePicker({
-        types: [{ description: "JSON Translation Dictionary", accept: { "application/json": [".json"] } }]
+      return window.showOpenFilePicker({
+        types: [{ description: "JSON Dictionary", accept: { "application/json": [".json"] } }]
+      }).then(async ([handle]) => {
+        const file = await handle.getFile();
+        return { text: await file.text(), name: file.name, handle };
       });
-      const file = await handle.getFile();
-      const text = await file.text();
-      return { text, name: file.name, handle };
     }
     return new Promise((resolve, reject) => {
       const inp = document.createElement("input");
@@ -86,8 +96,7 @@
       inp.onchange = async () => {
         if (!inp.files || !inp.files[0]) return reject(new Error("Отменено"));
         const file = inp.files[0];
-        const text = await file.text();
-        resolve({ text, name: file.name, handle: null });
+        resolve({ text: await file.text(), name: file.name, handle: null });
       };
       inp.click();
     });
@@ -100,7 +109,7 @@
     if (state.targetDict) {
       const stats = JsonCodec.syncWithReference(state.refDict, state.targetDict);
       if (stats.added > 0 || stats.obsolete > 0) setDirty(true);
-      alert(`Синхронизация с эталоном завершена:\n• добавлено новых: ${stats.added}\n• обновлено: ${stats.updated}\n• устаревших: ${stats.obsolete}`);
+      alert(`Синхронизация с эталоном:\n• добавлено: ${stats.added}\n• обновлено: ${stats.updated}\n• устаревших: ${stats.obsolete}`);
     }
     renderAll();
   }
@@ -119,17 +128,10 @@
     }
     renderAll();
   }
-
-  function escapeHtml(s) {
-    return String(s || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-
   function renderEntriesList() {
-    const list = document.getElementById("entriesList");
+    const list = $("entriesSection");
+    if (!list) return;
+
     if (!state.targetDict) {
       list.innerHTML = `<div class="entry-card" style="text-align:center;color:var(--text-muted);padding:32px">
         Загрузите целевой словарь (например, <code>translations_en.json</code>) или создайте новый из эталона <code>translations_ru.json</code>.
@@ -193,10 +195,10 @@
 
   function renderAll() {
     updateHeaderStats();
-    const entriesSec = document.getElementById("entriesSection");
-    const siSec = document.getElementById("siSection");
-    entriesSec.classList.toggle("hidden", state.activeTab !== "entries");
-    siSec.classList.toggle("hidden", state.activeTab !== "si");
+    const entriesSec = $("entriesSection");
+    const siSec = $("siSection");
+    if (entriesSec) entriesSec.classList.toggle("hidden", state.activeTab !== "entries");
+    if (siSec) siSec.classList.toggle("hidden", state.activeTab !== "si");
 
     if (state.activeTab === "entries") {
       renderEntriesList();
@@ -232,9 +234,8 @@
   }
 
   function on(id, ev, fn) {
-    const el = document.getElementById(id);
+    const el = $(id);
     if (el) el.addEventListener(ev, fn);
-    else console.warn("[editor-app] Элемент не найден:", id);
   }
 
   window.addEventListener("DOMContentLoaded", () => {
@@ -316,7 +317,7 @@
       renderEntriesList();
     });
 
-    on("entriesList", "input", e => {
+    on("entriesSection", "input", e => {
       if (e.target.tagName !== "TEXTAREA" || !state.targetDict) return;
       const card = e.target.closest(".entry-card");
       const hash = card.getAttribute("data-hash");
@@ -325,7 +326,7 @@
       updateHeaderStats();
     });
 
-    on("entriesList", "click", async e => {
+    on("entriesSection", "click", async e => {
       const btn = e.target.closest("button[data-action]");
       if (!btn || !state.targetDict) return;
       const card = btn.closest(".entry-card");
@@ -377,15 +378,24 @@
     window.addEventListener("drop", e => e.preventDefault());
 
     function setupDropZone(cardId, onFile) {
-      const el = document.getElementById(cardId);
+      const el = $(cardId);
       if (!el) return;
-      el.addEventListener("dragover", e => { e.preventDefault(); el.classList.add("dragover"); });
+      el.addEventListener("dragover", e => {
+        e.preventDefault();
+        el.classList.add("dragover");
+      });
       el.addEventListener("dragleave", () => el.classList.remove("dragover"));
       el.addEventListener("drop", async e => {
         e.preventDefault();
         el.classList.remove("dragover");
         const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-        if (file) onFile(await file.text(), file.name);
+        if (file) {
+          try {
+            onFile(await file.text(), file.name);
+          } catch (err) {
+            alert(err.message);
+          }
+        }
       });
     }
 
