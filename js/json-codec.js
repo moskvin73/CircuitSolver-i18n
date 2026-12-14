@@ -1,11 +1,63 @@
 window.JsonCodec = (function () {
   const SI_SLOTS = ["E", "P", "T", "G", "M", "k", "mil", "m", "u", "n", "p", "f", "a"];
 
+  // Строгий справочник кодов языков ISO 639 (2-3 строчные ASCII-буквы для char lang_code[4] и %option)
+  const ISO_LANGUAGES = [
+    { code: "en", label: "en — English (Английский)" },
+    { code: "ru", label: "ru — Русский" },
+    { code: "hy", label: "hy — Հայերեն (Армянский)" },
+    { code: "de", label: "de — Deutsch (Немецкий)" },
+    { code: "fr", label: "fr — Français (Французский)" },
+    { code: "es", label: "es — Español (Испанский)" },
+    { code: "pt", label: "pt — Português (Португальский)" },
+    { code: "it", label: "it — Italiano (Итальянский)" },
+    { code: "ja", label: "ja — 日本語 (Японский)" },
+    { code: "zh", label: "zh — 中文 (Китайский)" },
+    { code: "ko", label: "ko — 한국어 (Корейский)" },
+    { code: "pl", label: "pl — Polski (Польский)" },
+    { code: "uk", label: "uk — Українська (Украинский)" },
+    { code: "be", label: "be — Беларуская (Белорусский)" },
+    { code: "kk", label: "kk — Қазақша (Казахский)" },
+    { code: "uz", label: "uz — Oʻzbekcha (Узбекский)" },
+    { code: "az", label: "az — Azərbaycan (Азербайджанский)" },
+    { code: "ka", label: "ka — ქართული (Грузинский)" },
+    { code: "tr", label: "tr — Türkçe (Турецкий)" },
+    { code: "ar", label: "ar — العربية (Арабский)" },
+    { code: "hi", label: "hi — हिन्दी (Хинди)" },
+    { code: "nl", label: "nl — Nederlands (Нидерландский)" },
+    { code: "sv", label: "sv — Svenska (Шведский)" },
+    { code: "no", label: "no — Norsk (Норвежский)" },
+    { code: "da", label: "da — Dansk (Датский)" },
+    { code: "fi", label: "fi — Suomi (Финский)" },
+    { code: "cs", label: "cs — Čeština (Чешский)" },
+    { code: "sk", label: "sk — Slovenčina (Словацкий)" },
+    { code: "ro", label: "ro — Română (Румынский)" },
+    { code: "bg", label: "bg — Български (Болгарский)" },
+    { code: "sr", label: "sr — Српски (Сербский)" },
+    { code: "hr", label: "hr — Hrvatski (Хорватский)" },
+    { code: "el", label: "el — Ελληνικά (Греческий)" },
+    { code: "he", label: "he — עברית (Иврит)" },
+    { code: "vi", label: "vi — Tiếng Việt (Вьетнамский)" },
+    { code: "th", label: "th — ไทย (Тайский)" },
+    { code: "id", label: "id — Bahasa Indonesia (Индонезийский)" }
+  ];
+
+  const ISO_SET = new Set(ISO_LANGUAGES.map(item => item.code));
+
+  function isValidIsoCode(code) {
+    return ISO_SET.has(String(code || "").trim().toLowerCase());
+  }
+
+  function normalizeLangCode(rawCode, fallback) {
+    const clean = String(rawCode || "").trim().toLowerCase();
+    if (ISO_SET.has(clean)) return clean;
+    const fb = String(fallback || "en").trim().toLowerCase();
+    return ISO_SET.has(fb) ? fb : "en";
+  }
+
   function createDefaultSi() {
     const prefixes = {};
-    for (const slot of SI_SLOTS) {
-      prefixes[slot] = [];
-    }
+    for (const slot of SI_SLOTS) prefixes[slot] = [];
     return { prefixes, units: [] };
   }
 
@@ -17,7 +69,7 @@ window.JsonCodec = (function () {
       throw new Error("Отсутствует или некорректен объект \"entries\".");
     }
 
-    const lang = typeof raw.lang === "string" && raw.lang.trim() ? raw.lang.trim() : (fallbackLang || "en");
+    const lang = normalizeLangCode(raw.lang, fallbackLang);
     const outputFile = typeof raw.output_file === "string" && raw.output_file.trim()
       ? raw.output_file.trim()
       : `translations_${lang}.loc`;
@@ -78,37 +130,22 @@ window.JsonCodec = (function () {
 
   function syncWithReference(refDict, targetDict) {
     const merged = {};
-    let added = 0;
-    let updated = 0;
-    let obsolete = 0;
+    let added = 0, updated = 0, obsolete = 0;
 
     for (const [hash, refEntry] of Object.entries(refDict.entries)) {
       const existing = targetDict.entries[hash];
       if (existing) {
-        merged[hash] = {
-          source: refEntry.source,
-          target: existing.target,
-          locations: refEntry.locations,
-          obsolete: false
-        };
+        merged[hash] = { source: refEntry.source, target: existing.target, locations: refEntry.locations, obsolete: false };
         updated++;
       } else {
-        merged[hash] = {
-          source: refEntry.source,
-          target: "",
-          locations: refEntry.locations,
-          obsolete: false
-        };
+        merged[hash] = { source: refEntry.source, target: "", locations: refEntry.locations, obsolete: false };
         added++;
       }
     }
 
     for (const [hash, oldEntry] of Object.entries(targetDict.entries)) {
       if (!merged[hash]) {
-        merged[hash] = {
-          ...oldEntry,
-          obsolete: true
-        };
+        merged[hash] = { ...oldEntry, obsolete: true };
         obsolete++;
       }
     }
@@ -119,27 +156,23 @@ window.JsonCodec = (function () {
 
   function serializeDictionary(dict) {
     const cleanEntries = {};
-    const sortedKeys = Object.keys(dict.entries).sort();
-    for (const key of sortedKeys) {
+    for (const key of Object.keys(dict.entries).sort()) {
       const e = dict.entries[key];
-      cleanEntries[key] = {
-        source: e.source,
-        target: e.target,
-        locations: e.locations
-      };
+      cleanEntries[key] = { source: e.source, target: e.target, locations: e.locations };
     }
-
-    const outObj = {
-      lang: dict.lang,
+    return JSON.stringify({
+      lang: normalizeLangCode(dict.lang, "en"),
       output_file: dict.output_file,
       si: dict.si,
       entries: cleanEntries
-    };
-    return JSON.stringify(outObj, null, 2) + "\n";
+    }, null, 2) + "\n";
   }
 
   return {
     SI_SLOTS,
+    ISO_LANGUAGES,
+    isValidIsoCode,
+    normalizeLangCode,
     createDefaultSi,
     normalizeDictionary,
     validatePlaceholders,
@@ -147,4 +180,3 @@ window.JsonCodec = (function () {
     serializeDictionary
   };
 })();
-
