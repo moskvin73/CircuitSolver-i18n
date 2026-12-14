@@ -230,22 +230,29 @@
     setDirty(false);
     updateHeaderStats();
   }
+
+  function on(id, ev, fn) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener(ev, fn);
+    else console.warn("[editor-app] Элемент не найден:", id);
+  }
+
   window.addEventListener("DOMContentLoaded", () => {
-    document.getElementById("openRefBtn").addEventListener("click", async () => {
+    on("openRefBtn", "click", async () => {
       try {
         const res = await pickJsonFile(false);
         loadReferenceFromText(res.text, res.name);
       } catch (err) { if (err.message !== "Отменено") alert(err.message); }
     });
 
-    document.getElementById("openTargetBtn").addEventListener("click", async () => {
+    on("openTargetBtn", "click", async () => {
       try {
         const res = await pickJsonFile(true);
         loadTargetFromText(res.text, res.name, res.handle);
       } catch (err) { if (err.message !== "Отменено") alert(err.message); }
     });
 
-    document.getElementById("createFromRefBtn").addEventListener("click", () => {
+    on("createFromRefBtn", "click", () => {
       if (!state.refDict) return;
       const newLang = prompt("Введите код нового языка (например: en, pt, ja, de):", "en");
       if (!newLang || !newLang.trim()) return;
@@ -266,7 +273,7 @@
       renderAll();
     });
 
-    document.getElementById("pruneObsoleteBtn").addEventListener("click", () => {
+    on("pruneObsoleteBtn", "click", () => {
       if (!state.targetDict) return;
       for (const [hash, e] of Object.entries(state.targetDict.entries)) {
         if (e.obsolete) delete state.targetDict.entries[hash];
@@ -275,20 +282,20 @@
       renderAll();
     });
 
-    document.getElementById("targetLangInput").addEventListener("input", e => {
+    on("targetLangInput", "input", e => {
       if (!state.targetDict) return;
       state.targetDict.lang = e.target.value.trim() || "en";
       setDirty(true);
     });
 
-    document.getElementById("targetOutInput").addEventListener("input", e => {
+    on("targetOutInput", "input", e => {
       if (!state.targetDict) return;
       state.targetDict.output_file = e.target.value.trim();
       setDirty(true);
     });
 
-    document.getElementById("saveBtn").addEventListener("click", () => saveTargetFile(false));
-    document.getElementById("downloadBtn").addEventListener("click", () => saveTargetFile(true));
+    on("saveBtn", "click", () => saveTargetFile(false));
+    on("downloadBtn", "click", () => saveTargetFile(true));
 
     document.querySelectorAll(".tab-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -299,17 +306,17 @@
       });
     });
 
-    document.getElementById("filterSelect").addEventListener("change", e => {
+    on("filterSelect", "change", e => {
       state.filterMode = e.target.value;
       renderEntriesList();
     });
 
-    document.getElementById("searchInput").addEventListener("input", e => {
+    on("searchInput", "input", e => {
       state.searchQuery = e.target.value;
       renderEntriesList();
     });
 
-    document.getElementById("entriesList").addEventListener("input", e => {
+    on("entriesList", "input", e => {
       if (e.target.tagName !== "TEXTAREA" || !state.targetDict) return;
       const card = e.target.closest(".entry-card");
       const hash = card.getAttribute("data-hash");
@@ -318,7 +325,7 @@
       updateHeaderStats();
     });
 
-    document.getElementById("entriesList").addEventListener("click", async e => {
+    on("entriesList", "click", async e => {
       const btn = e.target.closest("button[data-action]");
       if (!btn || !state.targetDict) return;
       const card = btn.closest(".entry-card");
@@ -366,7 +373,6 @@
       }
     });
 
-    // Блокируем стандартное открытие JSON в новой вкладке при перетаскивании мимо карточек
     window.addEventListener("dragover", e => e.preventDefault());
     window.addEventListener("drop", e => e.preventDefault());
 
@@ -389,3 +395,4 @@
     renderAll();
   });
 })();
+
