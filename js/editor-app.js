@@ -438,8 +438,10 @@
           select.innerHTML = "";
           JsonCodec.ISO_LANGUAGES.forEach((item) => {
             const opt = document.createElement("option");
-            opt.value = item.code;
-            opt.textContent = `${item.code} — ${item.name}`;
+            const code = typeof item === "string" ? item : item.code;
+            const title = typeof item === "string" ? "" : (item.label || item.name || item.title || item.ru || item.en || "");
+            opt.value = code;
+            opt.textContent = title ? `${code} — ${title}` : code;
             select.appendChild(opt);
           });
         }
@@ -499,32 +501,6 @@
       }
       els.modal.hidden = false;
       els.select.focus();
-
-      /*if (!state.refDict) return;
-      if (!confirmDiscardIfDirty("создать новый словарь")) return;
-
-      const rawInput = prompt("Введите ISO-код языка (например: en, hy, de, fr, es, pt, ja, zh, uk, kk, ka):", "hy");
-      if (!rawInput || !rawInput.trim()) return;
-      const cleanLang = rawInput.trim().toLowerCase();
-      if (!JsonCodec.isValidIsoCode(cleanLang)) {
-        alert(`Код «${rawInput}» не входит в список поддерживаемых ISO-кодов.\nДопустимые коды: ${JsonCodec.ISO_LANGUAGES.map(l => l.code).join(", ")}`);
-        return;
-      }
-
-      const entries = {};
-      for (const [hash, e] of Object.entries(state.refDict.entries)) {
-        entries[hash] = { source: e.source, target: "", locations: e.locations, obsolete: false };
-      }
-      state.targetDict = {
-        lang: cleanLang,
-        output_file: `translations_${cleanLang}.loc`,
-        si: JsonCodec.createDefaultSi(),
-        entries
-      };
-      state.targetFileName = `translations_${cleanLang}.json`;
-      state.targetHandle = null;
-      setDirty(true);
-      renderAll();*/
     });
 
     on("pruneObsoleteBtn", "click", () => {
