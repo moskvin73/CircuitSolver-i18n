@@ -434,17 +434,7 @@
       if (!createLangInitialized) {
         createLangInitialized = true;
 
-        if (JsonCodec.ISO_LANGUAGES) {
-          select.innerHTML = "";
-          JsonCodec.ISO_LANGUAGES.forEach((item) => {
-            const opt = document.createElement("option");
-            const code = typeof item === "string" ? item : item.code;
-            const title = typeof item === "string" ? "" : (item.label || item.name || item.title || item.ru || item.en || "");
-            opt.value = code;
-            opt.textContent = title ? `${code} — ${title}` : code;
-            select.appendChild(opt);
-          });
-        }
+        populateIsoSelect(select);
 
         const closeModal = () => { modal.hidden = true; };
 
