@@ -1,1 +1,24 @@
+{
+  "lang": "en",
+  "output_file": "translations_en.loc",
+  "si": {
+    "prefixes": {
+      "E":   [],
+      "P":   [],
+      "T":   [],
+      "G":   [],
+      "M":   [],
+      "k":   [],
+      "mil": [],
+      "m":   [],
+      "u":   [],
+      "n":   [],
+      "p":   [],
+      "f":   [],
+      "a":   []
+    },
+    "units": []
+  },
+  "entries": {}
+}
 
