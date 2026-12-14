@@ -1,1 +1,89 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CircuitSolver i18n — Веб-редактор словарей и единиц СИ</title>
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/editor.css">
+  <script src="js/theme.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="brand">
+        <span>CircuitSolver</span>
+        <span class="brand-badge">i18n Editor</span>
+      </a>
+      <div class="nav-actions">
+        <span id="dirtyBadge" class="pill pill-warn hidden">● Есть несохранённые правки</span>
+        <button type="button" class="btn btn-primary" id="saveBtn" disabled>💾 Сохранить (Ctrl+S)</button>
+        <button type="button" class="btn" id="downloadBtn" disabled>⬇️ Скачать JSON</button>
+        <a href="index.html" class="btn">📖 Документация</a>
+        <a href="https://github.com" target="_blank" rel="noopener" class="btn">GitHub</a>
+        <button type="button" class="btn" id="themeToggle">🌙 Тёмная</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="files-bar">
+      <div class="file-card" id="refCard">
+        <div class="file-card-header">
+          <span class="file-role">1. Эталонный словарь (необязательно)</span>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="btn btn-sm" id="openRefBtn">📂 Открыть эталон</button>
+            <button type="button" class="btn btn-sm" id="createFromRefBtn" disabled>➕ Создать язык из эталона</button>
+          </div>
+        </div>
+        <div class="file-meta" id="refMeta">Перетащите сюда <code>translations_ru.json</code> или нажмите «Открыть эталон»</div>
+      </div>
+
+      <div class="file-card" id="targetCard">
+        <div class="file-card-header">
+          <span class="file-role">2. Целевой словарь (редактируемый)</span>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="btn btn-sm btn-primary" id="openTargetBtn">📂 Открыть словарь</button>
+            <button type="button" class="btn btn-sm hidden" id="pruneObsoleteBtn">🧹 Удалить устаревшие</button>
+          </div>
+        </div>
+        <div class="file-meta" id="targetMeta">Перетащите сюда <code>translations_en.json</code> или создайте из эталона</div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px">
+          <label style="font-size:0.82rem;color:var(--text-muted)">
+            lang: <input type="text" id="targetLangInput" style="width:72px" disabled>
+          </label>
+          <label style="font-size:0.82rem;color:var(--text-muted)">
+            output_file: <input type="text" id="targetOutInput" style="width:190px" disabled>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <section class="toolbar">
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="entries">📝 Строки перевода</button>
+        <button type="button" class="tab-btn" data-tab="si">⚡ Приставки и единицы СИ</button>
+      </div>
+
+      <div class="filters" id="entriesFilters">
+        <select id="filterSelect">
+          <option value="all">Все строки</option>
+          <option value="untranslated">Без перевода (пустой target)</option>
+          <option value="errors">Ошибки плейсхолдеров {0}</option>
+          <option value="obsolete">Устаревшие ключи</option>
+        </select>
+        <input type="text" id="searchInput" placeholder="Поиск по тексту, хешу или файлу..." style="min-width:250px">
+      </div>
+    </section>
+
+    <section id="entriesSection" class="entries-list"></section>
+    <section id="siSection" class="si-panel hidden"></section>
+  </main>
+
+  <script src="js/json-codec.js"></script>
+  <script src="js/si-manager.js"></script>
+  <script src="js/spellcheck.js"></script>
+  <script src="js/editor-app.js"></script>
+</body>
+</html>
 
