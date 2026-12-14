@@ -1,5 +1,4 @@
 window.SpellHelper = (function () {
-  // Маскируем {0}, {1:.2f} перед отправкой в API, чтобы проверка орфографии и переводчик их не ломали
   function maskPlaceholders(text) {
     const tokens = [];
     const masked = String(text || "").replace(/\{[0-9]+(?::[^}]*)?\}/g, match => {
@@ -63,18 +62,11 @@ window.SpellHelper = (function () {
 
     const data = await resp.json();
     const issues = (data.matches || [])
-      .filter(m => {
-        const frag = masked.slice(m.offset, m.offset + m.length);
-        return !frag.includes("CSPH_");
-      })
+      .filter(m => !masked.slice(m.offset, m.offset + m.length).includes("CSPH_"))
       .map(m => {
         const badWord = unmaskPlaceholders(masked.slice(m.offset, m.offset + m.length), tokens);
         const suggestions = (m.replacements || []).slice(0, 4).map(r => r.value);
-        return {
-          message: m.message,
-          badWord,
-          suggestions
-        };
+        return { message: m.message, badWord, suggestions };
       });
 
     return {
@@ -86,6 +78,38 @@ window.SpellHelper = (function () {
     };
   }
 
+  async function fetchFromMyMemory(masked, from, to) {
+    const endpoint = new URL("https://translated.net");
+    endpoint.searchParams.set("q", masked);
+    endpoint.searchParams.set("langpair", from + "|" + to);
+
+    const resp = await fetch(endpoint.toString());
+    if (!resp.ok) throw new Error("MyMemory HTTP " + resp.status);
+    const data = await resp.json();
+    const txt = data && data.responseData ? data.responseData.translatedText : "";
+    if (!txt || txt.includes("MYMEMORY WARNING")) {
+      throw new Error(txt || "Пустой ответ MyMemory");
+    }
+    return txt;
+  }
+
+  async function fetchFromGtx(masked, from, to) {
+    const endpoint = new URL("https://googleapis.com");
+    endpoint.searchParams.set("client", "gtx");
+    endpoint.searchParams.set("sl", from);
+    endpoint.searchParams.set("tl", to);
+    endpoint.searchParams.set("dt", "t");
+    endpoint.searchParams.set("q", masked);
+
+    const resp = await fetch(endpoint.toString());
+    if (!resp.ok) throw new Error("GTX HTTP " + resp.status);
+    const data = await resp.json();
+    if (!Array.isArray(data) || !Array.isArray(data[0])) {
+      throw new Error("Некорректный ответ переводчика");
+    }
+    return data[0].map(part => (Array.isArray(part) ? part[0] : "")).join("");
+  }
+
   async function translateDraft(sourceText, srcLang, targetLang) {
     const clean = String(sourceText || "").trim();
     if (!clean) return "";
@@ -95,25 +119,16 @@ window.SpellHelper = (function () {
     if (from === to) return clean;
 
     const { masked, tokens } = maskPlaceholders(clean);
-    const url = `https://translated.net{encodeURIComponent(masked)}&langpair=${encodeURIComponent(from)}|${encodeURIComponent(to)}`;
 
-    const resp = await fetch(url);
-    if (!resp.ok) {
-      throw new Error(`Ошибка сети переводчика: HTTP ${resp.status}`);
-    }
-
-    const data = await resp.json();
-    const translated = data && data.responseData ? data.responseData.translatedText : "";
-    if (!translated) {
-      throw new Error("Сервис перевода вернул пустой ответ.");
+    let translated = "";
+    try {
+      translated = await fetchFromGtx(masked, from, to);
+    } catch (_) {
+      translated = await fetchFromMyMemory(masked, from, to);
     }
 
     return unmaskPlaceholders(translated, tokens);
   }
 
-  return {
-    checkSpelling,
-    translateDraft
-  };
+  return { checkSpelling, translateDraft };
 })();
-
