@@ -422,7 +422,76 @@
     });
 
     on("createFromRefBtn", "click", () => {
+
+    // Инициализация модального окна создания языка из эталона
+    const createLangModal = document.getElementById("createLangModal");
+    const createLangSelect = document.getElementById("createLangSelect");
+    const createLangOkBtn = document.getElementById("createLangOkBtn");
+    const createLangCancelBtn = document.getElementById("createLangCancelBtn");
+
+    if (createLangSelect && JsonCodec.ISO_LANGUAGES) {
+      createLangSelect.innerHTML = "";
+      JsonCodec.ISO_LANGUAGES.forEach((item) => {
+        const opt = document.createElement("option");
+        opt.value = item.code;
+        opt.textContent = `${item.code} — ${item.name}`;
+        createLangSelect.appendChild(opt);
+      });
+    }
+
+    const closeCreateLangModal = () => {
+      if (createLangModal) createLangModal.hidden = true;
+    };
+
+    on("createLangCancelBtn", "click", closeCreateLangModal);
+    if (createLangModal) {
+      createLangModal.addEventListener("click", (e) => {
+        if (e.target === createLangModal) closeCreateLangModal();
+      });
+    }
+    document.addEventListener("keydown", (e) => {
+      if (!createLangModal || createLangModal.hidden) return;
+      if (e.key === "Escape") closeCreateLangModal();
+      if (e.key === "Enter") {
+        e.preventDefault();
+        createLangOkBtn?.click();
+      }
+    });
+
+    on("createFromRefBtn", "click", () => {
       if (!state.refDict) return;
+      if (!confirmDiscardIfDirty("создать новый словарь")) return;
+
+      if (createLangSelect && createLangSelect.options.length > 0) {
+        createLangSelect.selectedIndex = 0; // Первый язык из списка ISO
+      }
+      if (createLangModal) {
+        createLangModal.hidden = false;
+        createLangSelect?.focus();
+      }
+    });
+
+    on("createLangOkBtn", "click", () => {
+      const cleanLang = createLangSelect?.value;
+      closeCreateLangModal();
+      if (!cleanLang || !state.refDict) return;
+
+      const entries = {};
+      for (const [hash, e] of Object.entries(state.refDict.entries)) {
+        entries[hash] = { source: e.source, target: "", locations: e.locations, obsolete: false };
+      }
+      state.targetDict = {
+        lang: cleanLang,
+        output_file: `translations_${cleanLang}.loc`,
+        si: JsonCodec.createDefaultSi(),
+        entries
+      };
+      state.targetFileName = `translations_${cleanLang}.json`;
+      state.targetHandle = null;
+      setDirty(true);
+      renderAll();
+    });      
+      /*if (!state.refDict) return;
       if (!confirmDiscardIfDirty("создать новый словарь")) return;
 
       const rawInput = prompt("Введите ISO-код языка (например: en, hy, de, fr, es, pt, ja, zh, uk, kk, ka):", "hy");
@@ -446,7 +515,7 @@
       state.targetFileName = `translations_${cleanLang}.json`;
       state.targetHandle = null;
       setDirty(true);
-      renderAll();
+      renderAll();*/
     });
 
     on("pruneObsoleteBtn", "click", () => {
