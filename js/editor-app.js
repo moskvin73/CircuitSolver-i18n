@@ -421,74 +421,85 @@
       renderAll();
     });
 
-    // Инициализация модального окна создания языка из эталона
-    const createLangModal = document.getElementById("createLangModal");
-    const createLangSelect = document.getElementById("createLangSelect");
-    const createLangOkBtn = document.getElementById("createLangOkBtn");
-    const createLangCancelBtn = document.getElementById("createLangCancelBtn");
+    let createLangInitialized = false;
 
-    if (createLangSelect && JsonCodec.ISO_LANGUAGES) {
-      createLangSelect.innerHTML = "";
-      JsonCodec.ISO_LANGUAGES.forEach((item) => {
-        const opt = document.createElement("option");
-        opt.value = item.code;
-        opt.textContent = `${item.code} — ${item.name}`;
-        createLangSelect.appendChild(opt);
-      });
-    }
+    function getCreateLangEls() {
+      const modal = document.getElementById("createLangModal");
+      const select = document.getElementById("createLangSelect");
+      const okBtn = document.getElementById("createLangOkBtn");
+      const cancelBtn = document.getElementById("createLangCancelBtn");
 
-    const closeCreateLangModal = () => {
-      if (createLangModal) createLangModal.hidden = true;
-    };
+      if (!modal || !select || !okBtn || !cancelBtn) return null;
 
-    on("createLangCancelBtn", "click", closeCreateLangModal);
-    if (createLangModal) {
-      createLangModal.addEventListener("click", (e) => {
-        if (e.target === createLangModal) closeCreateLangModal();
-      });
-    }
-    document.addEventListener("keydown", (e) => {
-      if (!createLangModal || createLangModal.hidden) return;
-      if (e.key === "Escape") closeCreateLangModal();
-      if (e.key === "Enter") {
-        e.preventDefault();
-        createLangOkBtn?.click();
+      if (!createLangInitialized) {
+        createLangInitialized = true;
+
+        if (JsonCodec.ISO_LANGUAGES) {
+          select.innerHTML = "";
+          JsonCodec.ISO_LANGUAGES.forEach((item) => {
+            const opt = document.createElement("option");
+            opt.value = item.code;
+            opt.textContent = `${item.code} — ${item.name}`;
+            select.appendChild(opt);
+          });
+        }
+
+        const closeModal = () => { modal.hidden = true; };
+
+        cancelBtn.addEventListener("click", closeModal);
+        modal.addEventListener("click", (e) => {
+          if (e.target === modal) closeModal();
+        });
+        document.addEventListener("keydown", (e) => {
+          if (modal.hidden) return;
+          if (e.key === "Escape") closeModal();
+          if (e.key === "Enter") {
+            e.preventDefault();
+            okBtn.click();
+          }
+        });
+
+        okBtn.addEventListener("click", () => {
+          const cleanLang = select.value;
+          closeModal();
+          if (!cleanLang || !state.refDict) return;
+
+          const entries = {};
+          for (const [hash, e] of Object.entries(state.refDict.entries)) {
+            entries[hash] = { source: e.source, target: "", locations: e.locations, obsolete: false };
+          }
+          state.targetDict = {
+            lang: cleanLang,
+            output_file: `translations_${cleanLang}.loc`,
+            si: JsonCodec.createDefaultSi(),
+            entries
+          };
+          state.targetFileName = `translations_${cleanLang}.json`;
+          state.targetHandle = null;
+          setDirty(true);
+          renderAll();
+        });
       }
-    });    
+
+      return { modal, select };
+    }
 
     on("createFromRefBtn", "click", () => {
-
-       if (!state.refDict) return;
+      if (!state.refDict) return;
       if (!confirmDiscardIfDirty("создать новый словарь")) return;
 
-      if (createLangSelect && createLangSelect.options.length > 0) {
-        createLangSelect.selectedIndex = 0;
+      const els = getCreateLangEls();
+      if (!els) {
+        alert("Модальное окно createLangModal не найдено в editor.html!");
+        return;
       }
-      if (createLangModal) {
-        createLangModal.hidden = false;
-        createLangSelect?.focus();
-      }
-    });
 
-    on("createLangOkBtn", "click", () => {
-      const cleanLang = createLangSelect?.value;
-      closeCreateLangModal();
-      if (!cleanLang || !state.refDict) return;
-
-      const entries = {};
-      for (const [hash, e] of Object.entries(state.refDict.entries)) {
-        entries[hash] = { source: e.source, target: "", locations: e.locations, obsolete: false };
+      if (els.select.options.length > 0) {
+        els.select.selectedIndex = 0;
       }
-      state.targetDict = {
-        lang: cleanLang,
-        output_file: `translations_${cleanLang}.loc`,
-        si: JsonCodec.createDefaultSi(),
-        entries
-      };
-      state.targetFileName = `translations_${cleanLang}.json`;
-      state.targetHandle = null;
-      setDirty(true);
-      renderAll();     
+      els.modal.hidden = false;
+      els.select.focus();
+
       /*if (!state.refDict) return;
       if (!confirmDiscardIfDirty("создать новый словарь")) return;
 
