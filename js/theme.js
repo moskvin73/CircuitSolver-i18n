@@ -16,6 +16,12 @@
 
   window.addEventListener("DOMContentLoaded", () => {
     applyTheme(root.getAttribute("data-theme") || "light");
+
+    const ghLink = document.getElementById("githubRepoLink");
+    if (ghLink) {
+      ghLink.href = ["https://github.com", "moskvin73", "CircuitSolver-i18n"].join("/");
+    }
+
     const btn = document.getElementById("themeToggle");
     if (btn) {
       btn.addEventListener("click", () => {
@@ -26,4 +32,3 @@
     }
   });
 })();
-
