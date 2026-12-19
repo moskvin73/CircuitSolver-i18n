@@ -722,6 +722,34 @@
       updateHeaderStats();
     });
 
+    on("entriesSection", "change", e => {
+      if (!state.targetDict) return;
+      const card = e.target.closest(".entry-card");
+      if (!card) return;
+      const hash = card.getAttribute("data-hash");
+      const entry = state.targetDict.entries[hash];
+      if (!entry) return;
+
+      const metaField = e.target.getAttribute("data-meta-field");
+      if (metaField === "level") {
+        entry.level = e.target.value;
+        setDirty(true);
+        renderEntriesList();
+        return;
+      }
+
+      const metaFlag = e.target.getAttribute("data-meta-flag");
+      if (metaFlag) {
+        const flags = new Set(Array.isArray(entry.flags) ? entry.flags : []);
+        if (e.target.checked) flags.add(metaFlag);
+        else flags.delete(metaFlag);
+        entry.flags = Array.from(flags);
+        setDirty(true);
+        renderEntriesList();
+      }
+    });
+
+
     on("entriesSection", "click", async e => {
       const copyBtn = e.target.closest("button[data-copy-loc]");
       if (copyBtn) {
