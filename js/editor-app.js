@@ -109,7 +109,7 @@
       const total = entries.length;
       const untranslated = entries.filter(e => !e.target || !e.target.trim()).length;
       const translated = total - untranslated;
-      const noCode = entries.filter(e => !e.code || !e.code.trim()).length;
+      const noCode = entries.filter(e => !JsonCodec.hasDiagCode(e)).length;
       const noDoc = entries.filter(e => isDocIncomplete(e)).length;
       const errors = entries.filter(e => !JsonCodec.validatePlaceholders(e.source, e.target).ok).length;
       const obsolete = entries.filter(e => e.obsolete).length;
@@ -144,6 +144,9 @@
       pruneBtn.classList.add("hidden");
     }
   }
+
+
+
   function pickJsonFile(preferFsApi) {
     if (preferFsApi && window.showOpenFilePicker) {
       return window.showOpenFilePicker({
