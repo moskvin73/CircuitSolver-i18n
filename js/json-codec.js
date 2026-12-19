@@ -95,16 +95,52 @@ window.JsonCodec = (function () {
       (doc.example && doc.example.trim())
     );
   }
-  function formatDiagCodeBadge(rawCode) {
-    const clean = String(rawCode || "").trim().toUpperCase();
-    if (!clean) return "";
-    const m = clean.match(/^([A-Z]+)-?(\d+)$/);
-    if (m) {
-      return `[${m[1]}-${m[2].padStart(3, "0")}]`;
+
+  function parseCategoryAndCode(rawCat, rawCode) {
+    let category = typeof rawCat === "string" ? rawCat.trim().toUpperCase() : "";
+    let codeNum = 0;
+
+    if (typeof rawCode === "number" && Number.isFinite(rawCode)) {
+      codeNum = Math.max(0, Math.trunc(rawCode));
+    } else if (typeof rawCode === "string") {
+      const clean = rawCode.trim().toUpperCase();
+      const m = clean.match(/^([A-Z]+)-?(\d+)$/);
+      if (m) {
+        if (!category) category = m[1];
+        codeNum = parseInt(m[2], 10) || 0;
+      } else if (/^\d+$/.test(clean)) {
+        codeNum = parseInt(clean, 10) || 0;
+      }
     }
-    return `[${clean}]`;
+
+    if (category === "NONE") category = "";
+    return { category, code: codeNum };
   }
 
+  function hasDiagCode(entry) {
+    if (!entry || typeof entry !== "object") return false;
+    if (typeof entry.code === "number") return entry.code > 0;
+    if (typeof entry.code === "string") return entry.code.trim().length > 0;
+    return false;
+  }
+
+  function formatDiagCodeBadge(entryOrCode, maybeCode) {
+    if (entryOrCode && typeof entryOrCode === "object") {
+      const { category, code } = parseCategoryAndCode(entryOrCode.category, entryOrCode.code);
+      if (!code && !category) return "";
+      const numStr = code > 0 ? String(code).padStart(3, "0") : "";
+      if (category && numStr) return `[${category}-${numStr}]`;
+      if (numStr) return `[DIAG-${numStr}]`;
+      return `[${category}]`;
+    }
+    const { category, code } = parseCategoryAndCode(
+      maybeCode !== undefined ? entryOrCode : "",
+      maybeCode !== undefined ? maybeCode : entryOrCode
+    );
+    if (!code && !category) return "";
+    const numStr = code > 0 ? String(code).padStart(3, "0") : "";
+    return category && numStr ? `[${category}-${numStr}]` : `[${category || numStr}]`;
+  }
   function normalizeDictionary(raw, fallbackLang) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       throw new Error("Корневой элемент JSON должен быть объектом { ... }.");
@@ -139,8 +175,12 @@ window.JsonCodec = (function () {
         throw new Error(`Некорректный hex-ключ "${key}" (ожидается 16 hex-символов).`);
       }
       const normKey = key.toUpperCase();
+      const parsed = parseCategoryAndCode(val.category, val.code);
       entries[normKey] = {
-        code: typeof val.code === "string" ? val.code.trim().toUpperCase() : "",
+        category: parsed.category,
+        code: parsed.code,
+        level: typeof val.level === "string" ? val.level.trim() : "",
+        flags: Array.isArray(val.flags) ? val.flags.map(f => String(f).trim()).filter(Boolean) : [],
         source: typeof val.source === "string" ? val.source : "",
         target: typeof val.target === "string" ? val.target : "",
         doc: normalizeDoc(val.doc),
@@ -186,7 +226,10 @@ window.JsonCodec = (function () {
       if (existing) {
         const curDoc = normalizeDoc(existing.doc);
         merged[hash] = {
-          code: refEntry.code || existing.code || "",
+          category: refEntry.category || existing.category || "",
+          code: refEntry.code || existing.code || 0,
+          level: existing.level || refEntry.level || "",
+          flags: (existing.flags && existing.flags.length) ? existing.flags : (refEntry.flags || []),
           source: refEntry.source,
           target: existing.target,
           doc: {
@@ -202,7 +245,10 @@ window.JsonCodec = (function () {
         updated++;
       } else {
         merged[hash] = {
-          code: refEntry.code || "",
+          category: refEntry.category || "",
+          code: refEntry.code || 0,
+          level: refEntry.level || "",
+          flags: Array.isArray(refEntry.flags) ? refEntry.flags.slice() : [],
           source: refEntry.source,
           target: "",
           doc: {
@@ -235,8 +281,19 @@ window.JsonCodec = (function () {
     for (const key of Object.keys(dict.entries).sort()) {
       const e = dict.entries[key];
       const obj = {};
-      if (e.code && e.code.trim()) {
+      if (e.category && e.category.trim()) {
+        obj.category = e.category.trim().toUpperCase();
+      }
+      if (typeof e.code === "number" && e.code > 0) {
+        obj.code = e.code;
+      } else if (typeof e.code === "string" && e.code.trim()) {
         obj.code = e.code.trim().toUpperCase();
+      }
+      if (e.level && e.level.trim()) {
+        obj.level = e.level.trim();
+      }
+      if (Array.isArray(e.flags) && e.flags.length > 0) {
+        obj.flags = e.flags;
       }
       obj.source = e.source;
       obj.target = e.target;
@@ -254,7 +311,6 @@ window.JsonCodec = (function () {
       output_file: dict.output_file
     };
 
-    // Если приставки и единицы СИ не заданы, не пишем секцию "si" в JSON (LocCompiler выставит NoLocalSi)
     if (hasAnySiData(dict.si)) {
       rootOut.si = dict.si;
     }
@@ -272,6 +328,8 @@ window.JsonCodec = (function () {
     hasAnySiData,
     normalizeDoc,
     hasAnyDocData,
+    parseCategoryAndCode,
+    hasDiagCode,
     formatDiagCodeBadge,
     normalizeDictionary,
     validatePlaceholders,
