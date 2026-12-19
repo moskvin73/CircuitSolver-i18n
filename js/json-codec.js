@@ -228,8 +228,8 @@ window.JsonCodec = (function () {
         merged[hash] = {
           category: refEntry.category || existing.category || "",
           code: refEntry.code || existing.code || 0,
-          level: existing.level || refEntry.level || "",
-          flags: (existing.flags && existing.flags.length) ? existing.flags : (refEntry.flags || []),
+          level: refEntry.level || "",
+          flags: Array.isArray(refEntry.flags) ? refEntry.flags.slice() : [],
           source: refEntry.source,
           target: existing.target,
           doc: {
@@ -275,6 +275,7 @@ window.JsonCodec = (function () {
     targetDict.entries = merged;
     return { added, updated, obsolete };
   }
+
 
   function serializeDictionary(dict) {
     const cleanEntries = {};
