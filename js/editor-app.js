@@ -278,9 +278,9 @@
     const filtered = keys.filter(hash => {
       const e = state.targetDict.entries[hash];
       const ph = JsonCodec.validatePlaceholders(e.source, e.target);
-      const badge = JsonCodec.formatDiagCodeBadge(e.code);
+      const badge = JsonCodec.formatDiagCodeBadge(e);
       if (state.filterMode === "untranslated" && e.target && e.target.trim().length > 0) return false;
-      if (state.filterMode === "nocode" && e.code && e.code.trim().length > 0) return false;
+      if (state.filterMode === "nocode" && JsonCodec.hasDiagCode(e)) return false;
       if (state.filterMode === "nodoc" && !isDocIncomplete(e)) return false;
       if (state.filterMode === "errors" && ph.ok) return false;
       if (state.filterMode === "obsolete" && !e.obsolete) return false;
@@ -290,7 +290,8 @@
       const inDoc = d.summary.toLowerCase().includes(q) || d.cause.toLowerCase().includes(q) || d.fix.toLowerCase().includes(q);
       return hash.toLowerCase().includes(q) ||
              badge.toLowerCase().includes(q) ||
-             (e.code || "").toLowerCase().includes(q) ||
+             String(e.category || "").toLowerCase().includes(q) ||
+             String(e.code || "").toLowerCase().includes(q) ||
              e.source.toLowerCase().includes(q) ||
              (e.target || "").toLowerCase().includes(q) ||
              inLoc || inDoc;
@@ -304,7 +305,7 @@
     list.innerHTML = filtered.map(hash => {
       const e = state.targetDict.entries[hash];
       const ph = JsonCodec.validatePlaceholders(e.source, e.target);
-      const badge = JsonCodec.formatDiagCodeBadge(e.code);
+      const badge = JsonCodec.formatDiagCodeBadge(e);
       const locsHtml = e.locations.map(buildLocationHtml).join("");
       const docHtml = buildDocPanelHtml(hash, e);
 
@@ -343,6 +344,8 @@
         </div>`;
     }).join("");
   }
+
+
   function renderAll() {
     updateHeaderStats();
     const entriesSec = $("entriesSection");
