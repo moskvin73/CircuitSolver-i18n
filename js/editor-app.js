@@ -222,15 +222,20 @@
     const d = JsonCodec.normalizeDoc(entry.doc);
     const hasRefDoc = state.refDict && state.refDict.entries[hash] && JsonCodec.hasAnyDocData(state.refDict.entries[hash].doc);
     const filledCount = [d.summary, d.cause, d.fix, d.example].filter(v => v && v.trim()).length;
+    const hasCode = JsonCodec.hasDiagCode(entry);
+
+    const curLevel = (entry.level || "").toLowerCase();
+    const curFlags = new Set((Array.isArray(entry.flags) ? entry.flags : []).map(f => String(f).toLowerCase()));
+    const activeRulesCount = (curLevel && curLevel !== "default" ? 1 : 0) + curFlags.size;
 
     return `
       <div class="doc-section" style="margin-top:8px;border-top:1px dashed var(--border);padding-top:6px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
           <button type="button" class="btn btn-sm" data-action="toggle-doc"
-                  title="Показать или скрыть поля документации (summary, cause, fix, example)">
-            ${isOpen ? "▾" : "▸"} 📖 Документация (${filledCount}/4)
+                  title="Показать или скрыть документацию и правила поведения диагностики">
+            ${isOpen ? "▾" : "▸"} 📖 Документация (${filledCount}/4)${activeRulesCount > 0 ? ` • ⚙️ Правила (${activeRulesCount})` : ""}
           </button>
-          ${isOpen ? `
+          ${isOpen && hasCode ? `
             <button type="button" class="btn btn-sm" data-action="translate-doc"
                     ${hasRefDoc ? "" : 'title="Загрузите эталонный словарь с заполненным doc для автоперевода"'}
                     title="Перевести summary, cause, fix из эталонного словаря (example копируется без искажения синтаксиса)">
@@ -238,6 +243,28 @@
             </button>` : ""}
         </div>
         ${isOpen ? `
+          ${hasCode ? `
+            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:8px;padding:6px 10px;border-radius:6px;background:var(--bg-subtle, rgba(127,127,127,0.08));font-size:0.82rem">
+              <label style="display:inline-flex;align-items:center;gap:6px">
+                <span style="color:var(--text-muted)">Уровень:</span>
+                <select data-meta-field="level" style="padding:2px 6px;border-radius:4px">
+                  <option value="" ${!curLevel || curLevel === "default" ? "selected" : ""}>По умолчанию (C++)</option>
+                  <option value="Note" ${curLevel === "note" ? "selected" : ""}>Note (Примечание)</option>
+                  <option value="Warning" ${curLevel === "warning" ? "selected" : ""}>Warning (Предупреждение)</option>
+                  <option value="Error" ${curLevel === "error" ? "selected" : ""}>Error (Ошибка)</option>
+                </select>
+              </label>
+              <span style="color:var(--text-muted)">Флаги:</span>
+              <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer" title="Прервать расчёт при возникновении (DIAG_FLAG_FATAL)">
+                <input type="checkbox" data-meta-flag="Fatal" ${curFlags.has("fatal") ? "checked" : ""}> Fatal
+              </label>
+              <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer" title="Подавить вывод сообщения (DIAG_FLAG_SUPPRESS)">
+                <input type="checkbox" data-meta-flag="Suppress" ${curFlags.has("suppress") ? "checked" : ""}> Suppress
+              </label>
+              <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer" title="Не выводить файл и номер строки (DIAG_FLAG_NO_LOCATION)">
+                <input type="checkbox" data-meta-flag="NoLocation" ${curFlags.has("nolocation") || curFlags.has("no_location") ? "checked" : ""}> NoLocation
+              </label>
+            </div>` : ""}
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
             <label style="font-size:0.8rem;color:var(--text-muted)">
               summary (кратко):
@@ -262,6 +289,7 @@
           </div>` : ""}
       </div>`;
   }
+
 
   function renderEntriesList() {
     const list = $("entriesSection");
