@@ -1,7 +1,6 @@
 window.JsonCodec = (function () {
   const SI_SLOTS = ["E", "P", "T", "G", "M", "k", "mil", "m", "u", "n", "p", "f", "a"];
 
-  // Строгий справочник кодов языков ISO 639 (2-3 строчные ASCII-буквы для char lang_code[4] и %option)
   const ISO_LANGUAGES = [
     { code: "en", label: "en — English (Английский)" },
     { code: "ru", label: "ru — Русский" },
@@ -61,6 +60,51 @@ window.JsonCodec = (function () {
     return { prefixes, units: [] };
   }
 
+  function hasAnySiData(si) {
+    if (!si || typeof si !== "object") return false;
+    if (Array.isArray(si.units) && si.units.some(u => String(u || "").trim().length > 0)) {
+      return true;
+    }
+    if (si.prefixes && typeof si.prefixes === "object") {
+      for (const slot of SI_SLOTS) {
+        const arr = si.prefixes[slot];
+        if (Array.isArray(arr) && arr.some(v => String(v || "").trim().length > 0)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function normalizeDoc(rawDoc) {
+    const d = (rawDoc && typeof rawDoc === "object" && !Array.isArray(rawDoc)) ? rawDoc : {};
+    return {
+      summary: typeof d.summary === "string" ? d.summary : "",
+      cause: typeof d.cause === "string" ? d.cause : "",
+      fix: typeof d.fix === "string" ? d.fix : "",
+      example: typeof d.example === "string" ? d.example : ""
+    };
+  }
+
+  function hasAnyDocData(doc) {
+    if (!doc || typeof doc !== "object") return false;
+    return Boolean(
+      (doc.summary && doc.summary.trim()) ||
+      (doc.cause && doc.cause.trim()) ||
+      (doc.fix && doc.fix.trim()) ||
+      (doc.example && doc.example.trim())
+    );
+  }
+  function formatDiagCodeBadge(rawCode) {
+    const clean = String(rawCode || "").trim().toUpperCase();
+    if (!clean) return "";
+    const m = clean.match(/^([A-Z]+)-?(\d+)$/);
+    if (m) {
+      return `[${m[1]}-${m[2].padStart(3, "0")}]`;
+    }
+    return `[${clean}]`;
+  }
+
   function normalizeDictionary(raw, fallbackLang) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       throw new Error("Корневой элемент JSON должен быть объектом { ... }.");
@@ -96,8 +140,11 @@ window.JsonCodec = (function () {
       }
       const normKey = key.toUpperCase();
       entries[normKey] = {
+        code: typeof val.code === "string" ? val.code.trim().toUpperCase() : "",
         source: typeof val.source === "string" ? val.source : "",
         target: typeof val.target === "string" ? val.target : "",
+        doc: normalizeDoc(val.doc),
+        hasDocBlock: Boolean(val.doc && typeof val.doc === "object"),
         locations: Array.isArray(val.locations) ? val.locations.map(loc => ({
           file: String(loc.file || ""),
           line: Number(loc.line || 0),
@@ -134,11 +181,40 @@ window.JsonCodec = (function () {
 
     for (const [hash, refEntry] of Object.entries(refDict.entries)) {
       const existing = targetDict.entries[hash];
+      const refDoc = normalizeDoc(refEntry.doc);
+
       if (existing) {
-        merged[hash] = { source: refEntry.source, target: existing.target, locations: refEntry.locations, obsolete: false };
+        const curDoc = normalizeDoc(existing.doc);
+        merged[hash] = {
+          code: refEntry.code || existing.code || "",
+          source: refEntry.source,
+          target: existing.target,
+          doc: {
+            summary: curDoc.summary,
+            cause: curDoc.cause,
+            fix: curDoc.fix,
+            example: curDoc.example || refDoc.example
+          },
+          hasDocBlock: Boolean(existing.hasDocBlock || refEntry.hasDocBlock || hasAnyDocData(curDoc) || hasAnyDocData(refDoc)),
+          locations: refEntry.locations,
+          obsolete: false
+        };
         updated++;
       } else {
-        merged[hash] = { source: refEntry.source, target: "", locations: refEntry.locations, obsolete: false };
+        merged[hash] = {
+          code: refEntry.code || "",
+          source: refEntry.source,
+          target: "",
+          doc: {
+            summary: "",
+            cause: "",
+            fix: "",
+            example: refDoc.example
+          },
+          hasDocBlock: Boolean(refEntry.hasDocBlock || hasAnyDocData(refDoc)),
+          locations: refEntry.locations,
+          obsolete: false
+        };
         added++;
       }
     }
@@ -158,14 +234,33 @@ window.JsonCodec = (function () {
     const cleanEntries = {};
     for (const key of Object.keys(dict.entries).sort()) {
       const e = dict.entries[key];
-      cleanEntries[key] = { source: e.source, target: e.target, locations: e.locations };
+      const obj = {};
+      if (e.code && e.code.trim()) {
+        obj.code = e.code.trim().toUpperCase();
+      }
+      obj.source = e.source;
+      obj.target = e.target;
+
+      const docNorm = normalizeDoc(e.doc);
+      if (e.hasDocBlock || hasAnyDocData(docNorm)) {
+        obj.doc = docNorm;
+      }
+      obj.locations = e.locations;
+      cleanEntries[key] = obj;
     }
-    return JSON.stringify({
+
+    const rootOut = {
       lang: normalizeLangCode(dict.lang, "en"),
-      output_file: dict.output_file,
-      si: dict.si,
-      entries: cleanEntries
-    }, null, 2) + "\n";
+      output_file: dict.output_file
+    };
+
+    // Если приставки и единицы СИ не заданы, не пишем секцию "si" в JSON (LocCompiler выставит NoLocalSi)
+    if (hasAnySiData(dict.si)) {
+      rootOut.si = dict.si;
+    }
+
+    rootOut.entries = cleanEntries;
+    return JSON.stringify(rootOut, null, 2) + "\n";
   }
 
   return {
@@ -174,6 +269,10 @@ window.JsonCodec = (function () {
     isValidIsoCode,
     normalizeLangCode,
     createDefaultSi,
+    hasAnySiData,
+    normalizeDoc,
+    hasAnyDocData,
+    formatDiagCodeBadge,
     normalizeDictionary,
     validatePlaceholders,
     syncWithReference,
