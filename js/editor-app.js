@@ -577,7 +577,10 @@
           for (const [hash, e] of Object.entries(state.refDict.entries)) {
             const refDoc = JsonCodec.normalizeDoc(e.doc);
             entries[hash] = {
-              code: e.code || "",
+              category: e.category || "",
+              code: e.code || 0,
+              level: e.level || "",
+              flags: Array.isArray(e.flags) ? e.flags.slice() : [],
               source: e.source,
               target: "",
               doc: { summary: "", cause: "", fix: "", example: refDoc.example },
@@ -602,6 +605,7 @@
 
       return { modal, select };
     }
+
 
     on("createFromRefBtn", "click", () => {
       if (!state.refDict) return;
