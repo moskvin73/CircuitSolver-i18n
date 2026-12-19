@@ -14,7 +14,8 @@
     searchQuery: "",
     projectRoot: localStorage.getItem(ROOT_PATH_KEY) || "",
     batchRunning: false,
-    batchCancel: false
+    batchCancel: false,
+    openDocs: new Set()
   };
 
   function $(id) {
@@ -71,6 +72,12 @@
     }
   }
 
+  function isDocIncomplete(entry) {
+    if (!entry || !entry.code) return false;
+    const d = JsonCodec.normalizeDoc(entry.doc);
+    return !d.summary.trim() || !d.cause.trim() || !d.fix.trim();
+  }
+
   function updateHeaderStats() {
     const refMeta = $("refMeta");
     const tgtMeta = $("targetMeta");
@@ -102,12 +109,16 @@
       const total = entries.length;
       const untranslated = entries.filter(e => !e.target || !e.target.trim()).length;
       const translated = total - untranslated;
+      const noCode = entries.filter(e => !e.code || !e.code.trim()).length;
+      const noDoc = entries.filter(e => isDocIncomplete(e)).length;
       const errors = entries.filter(e => !JsonCodec.validatePlaceholders(e.source, e.target).ok).length;
       const obsolete = entries.filter(e => e.obsolete).length;
 
       tgtMeta.innerHTML = `
         <span class="pill pill-ok">${escapeHtml(state.targetFileName || "новый словарь")}</span>
         <span class="pill">переведено: ${translated} / ${total}</span>
+        ${noCode > 0 ? `<span class="pill pill-warn">без кода: ${noCode}</span>` : ""}
+        ${noDoc > 0 ? `<span class="pill">без doc: ${noDoc}</span>` : ""}
         ${errors > 0 ? `<span class="pill pill-err">ошибок: ${errors}</span>` : ""}
         ${obsolete > 0 ? `<span class="pill pill-warn">устаревших: ${obsolete}</span>` : ""}
       `;
@@ -133,7 +144,6 @@
       pruneBtn.classList.add("hidden");
     }
   }
-
   function pickJsonFile(preferFsApi) {
     if (preferFsApi && window.showOpenFilePicker) {
       return window.showOpenFilePicker({
@@ -174,6 +184,7 @@
     state.targetDict = JsonCodec.normalizeDictionary(raw, guessLang);
     state.targetFileName = name;
     state.targetHandle = handle || null;
+    state.openDocs.clear();
     if (state.refDict) {
       const stats = JsonCodec.syncWithReference(state.refDict, state.targetDict);
       if (stats.added > 0 || stats.obsolete > 0) setDirty(true);
@@ -182,6 +193,7 @@
     }
     renderAll();
   }
+
   function buildLocationHtml(loc) {
     const cleanRoot = state.projectRoot.trim().replace(/[\\/]+$/, "").replace(/\\/g, "/");
     const relFile = String(loc.file || "").replace(/\\/g, "/").replace(/^\/+/, "");
@@ -204,6 +216,52 @@
       </div>`;
   }
 
+  function buildDocPanelHtml(hash, entry) {
+    const isOpen = state.openDocs.has(hash);
+    const d = JsonCodec.normalizeDoc(entry.doc);
+    const hasRefDoc = state.refDict && state.refDict.entries[hash] && JsonCodec.hasAnyDocData(state.refDict.entries[hash].doc);
+    const filledCount = [d.summary, d.cause, d.fix, d.example].filter(v => v && v.trim()).length;
+
+    return `
+      <div class="doc-section" style="margin-top:8px;border-top:1px dashed var(--border);padding-top:6px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-sm" data-action="toggle-doc"
+                  title="Показать или скрыть поля документации (summary, cause, fix, example)">
+            ${isOpen ? "▾" : "▸"} 📖 Документация (${filledCount}/4)
+          </button>
+          ${isOpen ? `
+            <button type="button" class="btn btn-sm" data-action="translate-doc"
+                    ${hasRefDoc ? "" : 'title="Загрузите эталонный словарь с заполненным doc для автоперевода"'}
+                    title="Перевести summary, cause, fix из эталонного словаря (example копируется без искажения синтаксиса)">
+              🌐 Перевести doc из эталона
+            </button>` : ""}
+        </div>
+        ${isOpen ? `
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+            <label style="font-size:0.8rem;color:var(--text-muted)">
+              summary (кратко):
+              <textarea data-doc-field="summary" rows="2" style="width:100%;margin-top:2px"
+                        placeholder="Краткое описание диагностики...">${escapeHtml(d.summary)}</textarea>
+            </label>
+            <label style="font-size:0.8rem;color:var(--text-muted)">
+              cause (причина):
+              <textarea data-doc-field="cause" rows="2" style="width:100%;margin-top:2px"
+                        placeholder="Почему возникает эта ошибка...">${escapeHtml(d.cause)}</textarea>
+            </label>
+            <label style="font-size:0.8rem;color:var(--text-muted)">
+              fix (как исправить):
+              <textarea data-doc-field="fix" rows="2" style="width:100%;margin-top:2px"
+                        placeholder="Рекомендации по исправлению...">${escapeHtml(d.fix)}</textarea>
+            </label>
+            <label style="font-size:0.8rem;color:var(--text-muted)">
+              example (пример схемы):
+              <textarea data-doc-field="example" rows="2" style="width:100%;margin-top:2px;font-family:monospace"
+                        placeholder="Фрагмент схемы с ошибкой и исправлением...">${escapeHtml(d.example)}</textarea>
+            </label>
+          </div>` : ""}
+      </div>`;
+  }
+
   function renderEntriesList() {
     const list = $("entriesSection");
     if (!list) return;
@@ -220,15 +278,22 @@
     const filtered = keys.filter(hash => {
       const e = state.targetDict.entries[hash];
       const ph = JsonCodec.validatePlaceholders(e.source, e.target);
+      const badge = JsonCodec.formatDiagCodeBadge(e.code);
       if (state.filterMode === "untranslated" && e.target && e.target.trim().length > 0) return false;
+      if (state.filterMode === "nocode" && e.code && e.code.trim().length > 0) return false;
+      if (state.filterMode === "nodoc" && !isDocIncomplete(e)) return false;
       if (state.filterMode === "errors" && ph.ok) return false;
       if (state.filterMode === "obsolete" && !e.obsolete) return false;
       if (!q) return true;
       const inLoc = e.locations.some(l => l.file.toLowerCase().includes(q) || l.code.toLowerCase().includes(q));
+      const d = JsonCodec.normalizeDoc(e.doc);
+      const inDoc = d.summary.toLowerCase().includes(q) || d.cause.toLowerCase().includes(q) || d.fix.toLowerCase().includes(q);
       return hash.toLowerCase().includes(q) ||
+             badge.toLowerCase().includes(q) ||
+             (e.code || "").toLowerCase().includes(q) ||
              e.source.toLowerCase().includes(q) ||
              (e.target || "").toLowerCase().includes(q) ||
-             inLoc;
+             inLoc || inDoc;
     });
 
     if (filtered.length === 0) {
@@ -239,12 +304,17 @@
     list.innerHTML = filtered.map(hash => {
       const e = state.targetDict.entries[hash];
       const ph = JsonCodec.validatePlaceholders(e.source, e.target);
+      const badge = JsonCodec.formatDiagCodeBadge(e.code);
       const locsHtml = e.locations.map(buildLocationHtml).join("");
+      const docHtml = buildDocPanelHtml(hash, e);
 
       return `
         <div class="entry-card ${!ph.ok ? "has-error" : ""} ${e.obsolete ? "is-obsolete" : ""}" data-hash="${hash}">
           <div class="entry-top">
-            <div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              ${badge
+                ? `<span class="pill pill-ok" style="font-family:monospace;font-weight:600" title="Код диагностики MLOC v2">${escapeHtml(badge)}</span>`
+                : `<span class="pill pill-warn" title="Код диагностики не назначен (строка без DiagCat)">Без кода</span>`}
               <span class="hash-code" title="64-битный FNV-1a хеш от UTF-8 байтов оригинала">${hash}</span>
               ${e.obsolete ? `<span class="pill pill-warn">Устаревший ключ</span>` : ""}
               ${!ph.ok ? `<span class="pill pill-err">${escapeHtml(ph.msg)}</span>` : ""}
@@ -263,16 +333,16 @@
           <div class="entry-grid">
             <div class="source-box">${escapeHtml(e.source)}</div>
             <div class="target-box">
-              <textarea lang="${escapeHtml(state.targetDict.lang)}" spellcheck="true"
+              <textarea data-field="target" lang="${escapeHtml(state.targetDict.lang)}" spellcheck="true"
                         placeholder="Введите перевод (${escapeHtml(state.targetDict.lang)})...">${escapeHtml(e.target)}</textarea>
               <div class="spell-feedback hidden" data-role="feedback"></div>
             </div>
           </div>
+          ${docHtml}
           ${locsHtml ? `<div class="locations-box">${locsHtml}</div>` : ""}
         </div>`;
     }).join("");
   }
-
   function renderAll() {
     updateHeaderStats();
     const entriesSec = $("entriesSection");
@@ -289,6 +359,7 @@
       });
     }
   }
+
   async function saveTargetFile(forceDownload) {
     if (!state.targetDict) return;
     const jsonText = JsonCodec.serializeDictionary(state.targetDict);
@@ -312,11 +383,48 @@
     updateHeaderStats();
   }
 
+  async function translateEntryDocFromRef(hash) {
+    if (!state.targetDict) return false;
+    const entry = state.targetDict.entries[hash];
+    if (!entry) return false;
+
+    const refEntry = state.refDict && state.refDict.entries[hash];
+    const srcDoc = refEntry && JsonCodec.hasAnyDocData(refEntry.doc)
+      ? JsonCodec.normalizeDoc(refEntry.doc)
+      : JsonCodec.normalizeDoc(entry.doc);
+
+    if (!JsonCodec.hasAnyDocData(srcDoc)) {
+      throw new Error("Нет заполненной документации в эталоне или текущей записи для перевода.");
+    }
+
+    const srcLang = state.refDict ? state.refDict.lang : "ru";
+    const tgtLang = state.targetDict.lang;
+    const curDoc = JsonCodec.normalizeDoc(entry.doc);
+
+    const summary = srcDoc.summary.trim()
+      ? await SpellHelper.translateDraft(srcDoc.summary, srcLang, tgtLang)
+      : curDoc.summary;
+    const cause = srcDoc.cause.trim()
+      ? await SpellHelper.translateDraft(srcDoc.cause, srcLang, tgtLang)
+      : curDoc.cause;
+    const fix = srcDoc.fix.trim()
+      ? await SpellHelper.translateDraft(srcDoc.fix, srcLang, tgtLang)
+      : curDoc.fix;
+    const example = curDoc.example.trim() ? curDoc.example : srcDoc.example;
+
+    entry.doc = { summary, cause, fix, example };
+    entry.hasDocBlock = true;
+    return true;
+  }
+
   async function runBatchTranslate() {
     if (!state.targetDict || state.batchRunning) return;
     const keys = Object.keys(state.targetDict.entries).sort().filter(h => {
-      const t = state.targetDict.entries[h].target;
-      return !t || !t.trim();
+      const e = state.targetDict.entries[h];
+      const noTarget = !e.target || !e.target.trim();
+      const noDoc = state.refDict && state.refDict.entries[h] &&
+        JsonCodec.hasAnyDocData(state.refDict.entries[h].doc) && isDocIncomplete(e);
+      return noTarget || noDoc;
     });
     if (keys.length === 0) return;
 
@@ -334,11 +442,18 @@
 
     for (const hash of keys) {
       if (state.batchCancel) break;
+      const entry = state.targetDict.entries[hash];
       statusTxt.textContent = `Пакетный перевод (${srcLang} → ${tgtLang}): ${done + 1} из ${keys.length}...`;
       try {
-        const draft = await SpellHelper.translateDraft(state.targetDict.entries[hash].source, srcLang, tgtLang);
-        state.targetDict.entries[hash].target = draft;
-        setDirty(true);
+        if (!entry.target || !entry.target.trim()) {
+          entry.target = await SpellHelper.translateDraft(entry.source, srcLang, tgtLang);
+          setDirty(true);
+        }
+        if (state.refDict && state.refDict.entries[hash] &&
+            JsonCodec.hasAnyDocData(state.refDict.entries[hash].doc) && isDocIncomplete(entry)) {
+          await translateEntryDocFromRef(hash);
+          setDirty(true);
+        }
       } catch (err) {
         statusTxt.textContent = `Ошибка на ключе ${hash}: ${err.message}`;
         break;
@@ -352,7 +467,6 @@
     bar.classList.add("hidden");
     renderAll();
   }
-
   function on(id, ev, fn) {
     const el = $(id);
     if (el) el.addEventListener(ev, fn);
@@ -417,6 +531,7 @@
       state.targetDict = null;
       state.targetFileName = "";
       state.targetHandle = null;
+      state.openDocs.clear();
       setDirty(false);
       renderAll();
     });
@@ -433,11 +548,9 @@
 
       if (!createLangInitialized) {
         createLangInitialized = true;
-
         populateIsoSelect(select);
 
         const closeModal = () => { modal.hidden = true; };
-
         cancelBtn.addEventListener("click", closeModal);
         modal.addEventListener("click", (e) => {
           if (e.target === modal) closeModal();
@@ -458,7 +571,16 @@
 
           const entries = {};
           for (const [hash, e] of Object.entries(state.refDict.entries)) {
-            entries[hash] = { source: e.source, target: "", locations: e.locations, obsolete: false };
+            const refDoc = JsonCodec.normalizeDoc(e.doc);
+            entries[hash] = {
+              code: e.code || "",
+              source: e.source,
+              target: "",
+              doc: { summary: "", cause: "", fix: "", example: refDoc.example },
+              hasDocBlock: Boolean(e.hasDocBlock || JsonCodec.hasAnyDocData(refDoc)),
+              locations: e.locations,
+              obsolete: false
+            };
           }
           state.targetDict = {
             lang: cleanLang,
@@ -468,6 +590,7 @@
           };
           state.targetFileName = `translations_${cleanLang}.json`;
           state.targetHandle = null;
+          state.openDocs.clear();
           setDirty(true);
           renderAll();
         });
@@ -496,7 +619,10 @@
     on("pruneObsoleteBtn", "click", () => {
       if (!state.targetDict) return;
       for (const [hash, e] of Object.entries(state.targetDict.entries)) {
-        if (e.obsolete) delete state.targetDict.entries[hash];
+        if (e.obsolete) {
+          delete state.targetDict.entries[hash];
+          state.openDocs.delete(hash);
+        }
       }
       setDirty(true);
       renderAll();
@@ -542,8 +668,20 @@
 
     on("entriesSection", "input", e => {
       if (e.target.tagName !== "TEXTAREA" || !state.targetDict) return;
-      const hash = e.target.closest(".entry-card").getAttribute("data-hash");
-      state.targetDict.entries[hash].target = e.target.value;
+      const card = e.target.closest(".entry-card");
+      if (!card) return;
+      const hash = card.getAttribute("data-hash");
+      const entry = state.targetDict.entries[hash];
+      if (!entry) return;
+
+      const docField = e.target.getAttribute("data-doc-field");
+      if (docField) {
+        entry.doc = JsonCodec.normalizeDoc(entry.doc);
+        entry.doc[docField] = e.target.value;
+        entry.hasDocBlock = true;
+      } else {
+        entry.target = e.target.value;
+      }
       setDirty(true);
       updateHeaderStats();
     });
@@ -564,14 +702,22 @@
       const card = btn.closest(".entry-card");
       const hash = card.getAttribute("data-hash");
       const entry = state.targetDict.entries[hash];
-      const ta = card.querySelector("textarea");
+      const ta = card.querySelector("textarea[data-field='target']") || card.querySelector("textarea");
       const fb = card.querySelector("[data-role='feedback']");
       const action = btn.getAttribute("data-action");
 
       if (action === "delete") {
         delete state.targetDict.entries[hash];
+        state.openDocs.delete(hash);
         setDirty(true);
         renderAll();
+        return;
+      }
+
+      if (action === "toggle-doc") {
+        if (state.openDocs.has(hash)) state.openDocs.delete(hash);
+        else state.openDocs.add(hash);
+        renderEntriesList();
         return;
       }
 
@@ -588,6 +734,10 @@
           setDirty(true);
           updateHeaderStats();
           fb.textContent = "Черновик подставлен (проверьте техническую терминологию).";
+        } else if (action === "translate-doc") {
+          await translateEntryDocFromRef(hash);
+          setDirty(true);
+          renderAll();
         } else if (action === "spell" || action === "spell-source") {
           const isSrc = action === "spell-source";
           const textToCheck = isSrc ? entry.source : ta.value;
@@ -639,56 +789,5 @@
     });
 
     renderAll();
-  });
-})();
-
-(function initCreateLangModal() {
-  const modal = document.getElementById('create-lang-modal');
-  const select = document.getElementById('create-lang-select');
-  const targetLangSelect = document.getElementById('targetLangInput');
-  const btnOk = document.getElementById('btn-create-lang-ok');
-  const btnCancel = document.getElementById('btn-create-lang-cancel');
-
-  if (!modal || !select || !btnOk || !btnCancel) return;
-
-  function syncLanguagesFromTargetSelect() {
-    select.innerHTML = '';
-    if (!targetLangSelect) return;
-
-    Array.from(targetLangSelect.options).forEach((opt) => {
-      if (!opt.value) return; // пропускаем пустой placeholder, если он есть
-      const copy = document.createElement('option');
-      copy.value = opt.value;
-      copy.textContent = opt.textContent;
-      select.appendChild(copy);
-    });
-
-    if (select.options.length > 0) {
-      select.selectedIndex = 0;
-    }
-  }
-
-  // Вызывайте эту функцию при клике на "Создать язык из эталона"
-  window.openCreateLangModal = function (onConfirm) {
-    syncLanguagesFromTargetSelect();
-    modal.hidden = false;
-    select.focus();
-
-    btnOk.onclick = () => {
-      const chosenCode = select.value;
-      modal.hidden = true;
-      if (chosenCode && typeof onConfirm === 'function') {
-        onConfirm(chosenCode);
-      }
-    };
-  };
-
-  const closeModal = () => { modal.hidden = true; };
-  btnCancel.addEventListener('click', closeModal);
-  modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
-  document.addEventListener('keydown', (e) => {
-    if (modal.hidden) return;
-    if (e.key === 'Escape') closeModal();
-    if (e.key === 'Enter') { e.preventDefault(); btnOk.click(); }
   });
 })();
