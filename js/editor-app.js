@@ -73,7 +73,7 @@
   }
 
   function isDocIncomplete(entry) {
-    if (!entry || !entry.code) return false;
+    if (!entry) return false;
     const d = JsonCodec.normalizeDoc(entry.doc);
     return !d.summary.trim() || !d.cause.trim() || !d.fix.trim();
   }
