@@ -145,8 +145,6 @@
     }
   }
 
-
-
   function pickJsonFile(preferFsApi) {
     if (preferFsApi && window.showOpenFilePicker) {
       return window.showOpenFilePicker({
