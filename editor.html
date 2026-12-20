@@ -152,10 +152,29 @@
     </div>
   </div>
 
+    <!-- Модальное окно отчёта пакетного обновления словарей -->
+  <div id="batchSyncModal" class="modal-overlay" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="batchSyncTitle" style="max-width:680px;width:92%">
+      <div class="modal-header" style="display:flex;justify-content:space-between;align-items:center">
+        <h3 id="batchSyncTitle">Отчёт пакетного обновления словарей</h3>
+        <button type="button" id="batchSyncTopCloseBtn" class="btn btn-sm" title="Закрыть">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="batchSyncSummary" class="modal-hint" style="margin-bottom:8px"></p>
+        <pre id="batchSyncReportText" style="max-height:340px;overflow:auto;padding:10px;border-radius:6px;border:1px solid var(--border);background:var(--bg-subtle, rgba(127,127,127,0.08));font-size:0.82rem;line-height:1.45;white-space:pre-wrap;margin:0"></pre>
+      </div>
+      <div class="modal-footer" style="display:flex;justify-content:space-between;gap:8px">
+        <button type="button" id="batchSyncSaveTxtBtn" class="btn btn-sm btn-primary">💾 Сохранить отчёт (.txt)</button>
+        <button type="button" id="batchSyncCloseBtn" class="btn btn-sm">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
   <script src="js/json-codec.js"></script>
   <script src="js/si-manager.js"></script>
   <script src="js/spellcheck.js"></script>
   <script src="js/editor-app.js"></script>
+   <script src="js/batch-sync.js"></script>
 
 </body>
 </html>
