@@ -226,14 +226,50 @@ window.BatchSync = (function () {
     showReportModal(`Обновлено файлов: ${processed} | Ошибок: ${failed}`, lines.join("\n"), now);
   }
 
+  let cachedRefDict = null;
+  let cachedRefName = "";
+
+  function pickReferenceFile() {
+    return new Promise((resolve, reject) => {
+      const inp = document.createElement("input");
+      inp.type = "file";
+      inp.accept = ".json,application/json";
+      inp.onchange = async () => {
+        const file = inp.files && inp.files[0];
+        if (!file) {
+          reject(new Error("Отменено"));
+          return;
+        }
+        try {
+          const raw = JSON.parse(await file.text());
+          const norm = JsonCodec.normalizeDictionary(raw, "ru");
+          cachedRefDict = norm;
+          cachedRefName = file.name;
+          resolve({ dict: norm, name: file.name });
+        } catch (err) {
+          reject(err);
+        }
+      };
+      inp.click();
+    });
+  }
+
   async function runBatchSync() {
     const editorState = window.EditorState;
-    const refDict = editorState && editorState.refDict;
-    const refFileName = (editorState && editorState.refFileName) || "";
+    let refDict = (editorState && editorState.refDict) || cachedRefDict;
+    let refFileName = (editorState && editorState.refFileName) || cachedRefName;
 
     if (!refDict) {
-      alert("Сначала загрузите эталонный словарь (например, translations_ru.json) в левую панель «1. Эталонный словарь».");
-      return;
+      try {
+        const picked = await pickReferenceFile();
+        refDict = picked.dict;
+        refFileName = picked.name;
+      } catch (err) {
+        if (err && err.message !== "Отменено") {
+          alert(`Ошибка чтения эталона: ${err.message}`);
+        }
+        return;
+      }
     }
 
     const btn = $("batchSyncBtn");
@@ -294,3 +330,4 @@ window.BatchSync = (function () {
 
   return { runBatchSync };
 })();
+
