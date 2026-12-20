@@ -18,6 +18,8 @@
     openDocs: new Set()
   };
 
+  window.EditorState = state;
+  
   function $(id) {
     return document.getElementById(id);
   }
