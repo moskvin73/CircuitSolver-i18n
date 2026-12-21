@@ -91,7 +91,7 @@ window.DocGenerator = (function () {
       const e = it.entry;
       const doc = JsonCodec.normalizeDoc(e.doc);
       const hasDoc = JsonCodec.hasAnyDocData(doc) ? "1" : "0";
-      const level = e.level || "Error";
+      const level = (e.level && e.level.trim()) || (e.default_level && e.default_level.trim()) || "Error";
       const flagsHtml = (e.flags || []).map(f => `<span class="badge">${esc(f)}</span>`).join(" ");
       const msgText = (e.target && e.target.trim()) ? e.target : e.source;
 
@@ -130,7 +130,6 @@ window.DocGenerator = (function () {
         </div>
       </article>`;
     }).join("\n");
-
     return `<!DOCTYPE html>
 <html lang="${t.htmlLang}">
 <head>
