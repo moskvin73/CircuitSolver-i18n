@@ -176,14 +176,15 @@
 
   <!-- Модальное окно генератора HTML-справки по кодам диагностики -->
   <div id="docGenModal" class="modal-overlay" hidden>
-    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="docGenTitle" style="max-width:620px;width:92%">
-      <div class="modal-header" style="display:flex;justify-content:space-between;align-items:center">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="docGenTitle"
+         style="width:min(90vw, 720px);max-height:85vh;display:flex;flex-direction:column">
+      <div class="modal-header" style="display:flex;justify-content:space-between;align-items:center;flex-shrink:0">
         <h3 id="docGenTitle">Генерация HTML-справки по кодам ошибок</h3>
         <button type="button" id="docGenTopCloseBtn" class="btn btn-sm" title="Закрыть">✕</button>
       </div>
-      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px">
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;overflow-y:auto;flex:1 1 auto;min-height:0">
         <label class="modal-label">URL репозитория исходного кода (для ссылок в карточках):</label>
-        <input type="text" id="docGenRepoUrl" class="modal-select" placeholder="https://github.com">
+        <input type="text" id="docGenRepoUrl" class="modal-select" autocomplete="off" placeholder="https://github.com">
         <label style="display:flex;align-items:center;gap:8px;font-size:0.88rem">
           <input type="checkbox" id="docGenIncludeSourceLoc" checked>
           Показывать ссылку на файл и строку исходного кода C++
@@ -191,26 +192,32 @@
         <details style="border:1px solid var(--border);border-radius:6px;padding:8px 10px">
           <summary style="cursor:pointer;font-size:0.86rem;font-weight:600">🚀 Прямая публикация на GitHub (REST API)</summary>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
-            <label class="modal-label">Репозиторий справки (owner/repo):</label>
-            <input type="text" id="docGenPagesRepo" class="modal-select" placeholder="moskvin73/CircuitSolver-docs">
+            <label class="modal-label">Репозиторий справки (owner/repo или URL):</label>
+            <input type="text" id="docGenPagesRepo" class="modal-select" autocomplete="off" placeholder="moskvin73/CircuitSolver-docs">
             <label class="modal-label">Ветка:</label>
-            <input type="text" id="docGenPagesBranch" class="modal-select" value="main">
+            <input type="text" id="docGenPagesBranch" class="modal-select" autocomplete="off" value="main">
             <label class="modal-label">GitHub Personal Access Token (Fine-grained, Contents: Read &amp; write):</label>
-            <input type="text" style="-webkit-text-security:disc" id="docGenGhToken" class="modal-select" placeholder="github_pat_...">
+            <div style="display:flex;gap:6px;align-items:center">
+              <input type="text" id="docGenGhToken" class="modal-select" autocomplete="off" spellcheck="false"
+                     style="flex:1;-webkit-text-security:disc" placeholder="github_pat_...">
+              <button type="button" id="docGenToggleTokenBtn" class="btn btn-sm" title="Показать / скрыть токен">👁</button>
+            </div>
           </div>
         </details>
-        <p id="docGenStatus" class="modal-hint" style="margin:0">Выберите папку <code>loc/</code> со словарями <code>translations_*.json</code>.</p>
-        <pre id="docGenLog" hidden style="max-height:220px;overflow:auto;padding:10px;border-radius:6px;border:1px solid var(--border);background:var(--bg-subtle, rgba(127,127,127,0.08));font-size:0.82rem;white-space:pre-wrap;margin:0"></pre>
+        <p id="docGenStatus" class="modal-hint" style="margin:0">Выберите папку <code>loc/</code> или соберите из открытого словаря.</p>
+        <pre id="docGenLog" hidden style="max-height:26vh;overflow:auto;padding:10px;border-radius:6px;border:1px solid var(--border);background:var(--bg-subtle, rgba(127,127,127,0.08));font-size:0.82rem;white-space:pre-wrap;margin:0"></pre>
       </div>
-      <div class="modal-footer" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <button type="button" id="docGenRunDirBtn" class="btn btn-sm btn-primary">📂 Выбрать папку loc/ и собрать</button>
-        <button type="button" id="docGenSaveToDirBtn" class="btn btn-sm btn-primary" hidden>💾 Сохранить в папку сайта...</button>
-        <button type="button" id="docGenDownloadBtn" class="btn btn-sm" hidden>⬇️ Скачать все HTML</button>
+      <div class="modal-footer" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;flex-shrink:0">
+        <button type="button" id="docGenRunDirBtn" class="btn btn-sm btn-primary">📂 Папка loc/ (все языки)</button>
+        <button type="button" id="docGenRunCurrentBtn" class="btn btn-sm">📄 Из открытого словаря</button>
+        <button type="button" id="docGenSaveToDirBtn" class="btn btn-sm btn-primary" hidden>💾 В папку сайта...</button>
+        <button type="button" id="docGenDownloadBtn" class="btn btn-sm" hidden>⬇️ Скачать HTML</button>
         <button type="button" id="docGenPublishGhBtn" class="btn btn-sm btn-primary" hidden>🚀 Опубликовать на GitHub</button>
         <button type="button" id="docGenCloseBtn" class="btn btn-sm">Закрыть</button>
       </div>
     </div>
   </div>
+
 
   <script src="js/json-codec.js"></script>
   <script src="js/si-manager.js"></script>
