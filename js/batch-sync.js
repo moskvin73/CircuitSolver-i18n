@@ -31,33 +31,69 @@ window.BatchSync = (function () {
     return empty;
   }
 
-  async function autoTranslateMissingTargets(targetDict, srcLang, onProgress) {
+  async function autoTranslateMissingTargets(targetDict, refDict, srcLang, onProgress) {
     if (!window.SpellHelper || typeof SpellHelper.translateDraft !== "function") {
-      return { translated: 0, errors: 0 };
+      return { translated: 0, docTranslated: 0, errors: 0 };
     }
 
-    const keys = Object.keys(targetDict.entries).filter(k => {
-      const e = targetDict.entries[k];
-      return !e.obsolete && (!e.target || !e.target.trim()) && e.source && e.source.trim();
-    });
-
+    const keys = Object.keys(targetDict.entries).filter(k => !targetDict.entries[k].obsolete);
     let translated = 0;
+    let docTranslated = 0;
     let errors = 0;
+
     for (let i = 0; i < keys.length; i++) {
+      const hash = keys[i];
+      const entry = targetDict.entries[hash];
+      const refEntry = refDict && refDict.entries ? refDict.entries[hash] : null;
+      const refDoc = refEntry ? JsonCodec.normalizeDoc(refEntry.doc) : null;
+      const curDoc = JsonCodec.normalizeDoc(entry.doc);
+
+      const needTarget = (!entry.target || !entry.target.trim()) && entry.source && entry.source.trim();
+      const needSummary = refDoc && refDoc.summary.trim() && !curDoc.summary.trim();
+      const needCause = refDoc && refDoc.cause.trim() && !curDoc.cause.trim();
+      const needFix = refDoc && refDoc.fix.trim() && !curDoc.fix.trim();
+      const needExample = refDoc && refDoc.example.trim() && (!curDoc.example.trim() || curDoc.example === refDoc.example);
+
+      if (!needTarget && !needSummary && !needCause && !needFix && !needExample) continue;
       if (onProgress) onProgress(i + 1, keys.length);
-      const entry = targetDict.entries[keys[i]];
+
       try {
-        const draft = await SpellHelper.translateDraft(entry.source, srcLang, targetDict.lang);
-        if (draft && draft.trim()) {
-          entry.target = draft;
-          translated++;
+        if (needTarget) {
+          const draft = await SpellHelper.translateDraft(entry.source, srcLang, targetDict.lang);
+          if (draft && draft.trim()) {
+            entry.target = draft;
+            translated++;
+          }
+        }
+        let docChanged = false;
+        if (needSummary) {
+          curDoc.summary = await SpellHelper.translateDocText(refDoc.summary, srcLang, targetDict.lang);
+          docChanged = true;
+        }
+        if (needCause) {
+          curDoc.cause = await SpellHelper.translateDocText(refDoc.cause, srcLang, targetDict.lang);
+          docChanged = true;
+        }
+        if (needFix) {
+          curDoc.fix = await SpellHelper.translateDocText(refDoc.fix, srcLang, targetDict.lang);
+          docChanged = true;
+        }
+        if (needExample) {
+          curDoc.example = await SpellHelper.translateExampleComments(refDoc.example, srcLang, targetDict.lang);
+          docChanged = true;
+        }
+        if (docChanged) {
+          entry.doc = curDoc;
+          entry.hasDocBlock = true;
+          docTranslated++;
         }
       } catch (_) {
         errors++;
       }
     }
-    return { translated, errors };
+    return { translated, docTranslated, errors };
   }
+
 
   function downloadTextFile(filename, content) {
     const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
@@ -144,7 +180,7 @@ window.BatchSync = (function () {
         lines.push(
           `[ОК] ${name} (lang=${targetDict.lang}): ` +
           `всего=${total}, +новых=${stats.added}, ~обновлено=${stats.updated}, ` +
-          `автоперевод=${trStats.translated}${trStats.errors ? ` (сбоев=${trStats.errors})` : ""}, ` +
+          `автоперевод=${trStats.translated}, docПеревод=${trStats.docTranslated}${trStats.errors ? ` (сбоев=${trStats.errors})` : ""}, ` +
           `устаревших=${stats.obsolete}, без перевода=${untranslated}, ошибок {0}=${phErrors}`
         );
       } catch (err) {
@@ -212,7 +248,7 @@ window.BatchSync = (function () {
         lines.push(
           `[ОК] ${file.name} (lang=${targetDict.lang}): ` +
           `всего=${total}, +новых=${stats.added}, ~обновлено=${stats.updated}, ` +
-          `автоперевод=${trStats.translated}${trStats.errors ? ` (сбоев=${trStats.errors})` : ""}, ` +
+          `автоперевод=${trStats.translated}, docПеревод=${trStats.docTranslated}${trStats.errors ? ` (сбоев=${trStats.errors})` : ""}, ` +
           `устаревших=${stats.obsolete}, без перевода=${untranslated}, ошибок {0}=${phErrors}`
         );
       } catch (err) {
