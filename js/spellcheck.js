@@ -144,6 +144,25 @@ window.SpellHelper = (function () {
     return txt;
   }
 
+  function maskDocInlineCode(text) {
+    const tokens = [];
+    const re = /(`[^`]+`|\{[0-9]+(?::[^}]*)?\}|%[A-Za-z_][A-Za-z0-9_]*|\b[A-Z]{2,5}-\d{3}\b)/g;
+    const masked = String(text || "").replace(re, match => {
+      const idx = tokens.length;
+      tokens.push(match);
+      return `CSDOC_${idx}_END`;
+    });
+    return { masked, tokens };
+  }
+
+  async function translateRawMasked(masked, from, to) {
+    try {
+      return await fetchFromGtx(masked, from, to);
+    } catch (_) {
+      return await fetchFromMyMemory(masked, from, to);
+    }
+  }
+
   async function translateDraft(sourceText, srcLang, targetLang) {
     const clean = String(sourceText || "").trim();
     if (!clean) return "";
@@ -153,14 +172,77 @@ window.SpellHelper = (function () {
     if (from === to) return clean;
 
     const { masked, tokens } = maskPlaceholders(clean);
-    let translated = "";
-    try {
-      translated = await fetchFromGtx(masked, from, to);
-    } catch (_) {
-      translated = await fetchFromMyMemory(masked, from, to);
-    }
+    const translated = await translateRawMasked(masked, from, to);
     return unmaskAll(translated, tokens, "CSPH");
   }
 
-  return { checkSpelling, translateDraft };
+  async function translateDocText(docText, srcLang, targetLang) {
+    const clean = String(docText || "").trim();
+    if (!clean) return "";
+
+    const from = String(srcLang || "ru").trim().toLowerCase().slice(0, 3);
+    const to = String(targetLang || "en").trim().toLowerCase().slice(0, 3);
+    if (from === to) return clean;
+
+    const { masked, tokens } = maskDocInlineCode(clean);
+    const translated = await translateRawMasked(masked, from, to);
+    return unmaskAll(translated, tokens, "CSDOC");
+  }
+
+  async function translateExampleComments(codeText, srcLang, targetLang) {
+    const src = String(codeText || "");
+    if (!src.trim()) return src;
+
+    const from = String(srcLang || "ru").trim().toLowerCase().slice(0, 3);
+    const to = String(targetLang || "en").trim().toLowerCase().slice(0, 3);
+    if (from === to) return src;
+
+    let out = "";
+    let i = 0;
+    const n = src.length;
+
+    while (i < n) {
+      if (src[i] === '"') {
+        const start = i++;
+        while (i < n) {
+          if (src[i] === "\\") { i += 2; continue; }
+          if (src[i] === '"') { i++; break; }
+          i++;
+        }
+        out += src.slice(start, i);
+      } else if (src[i] === "/" && i + 1 < n && src[i + 1] === "/") {
+        i += 2;
+        const bodyStart = i;
+        while (i < n && src[i] !== "\n" && src[i] !== "\r") i++;
+        const rawComment = src.slice(bodyStart, i);
+        const leadSpace = (rawComment.match(/^\s*/) || [""])[0];
+        const trimmed = rawComment.trim();
+        if (trimmed) {
+          const tr = await translateDocText(trimmed, from, to);
+          out += "//" + (leadSpace || " ") + tr;
+        } else {
+          out += "//" + rawComment;
+        }
+      } else if (src[i] === "/" && i + 1 < n && src[i + 1] === "*") {
+        i += 2;
+        const bodyStart = i;
+        while (i < n && !(src[i] === "*" && i + 1 < n && src[i + 1] === "/")) i++;
+        const rawComment = src.slice(bodyStart, i);
+        if (i < n) i += 2;
+        const trimmed = rawComment.trim();
+        if (trimmed) {
+          const tr = await translateDocText(trimmed, from, to);
+          out += "/* " + tr + " */";
+        } else {
+          out += "/*" + rawComment + "*/";
+        }
+      } else {
+        out += src[i++];
+      }
+    }
+    return out;
+  }
+
+  return { checkSpelling, translateDraft, translateDocText, translateExampleComments };
 })();
+
