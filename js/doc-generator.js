@@ -77,7 +77,8 @@ window.DocGenerator = (function () {
     const t = isRu ? UI_TEXT.ru : UI_TEXT.en;
     const items = collectSortedDiagnostics(dict);
 
-    const langLinks = allLangs.map(l => {
+    const navLangs = Array.from(new Set(["ru", "en", ...(allLangs || [])]));
+    const langLinks = navLangs.map(l => {
       const cls = l === dict.lang ? ' class="active"' : "";
       return `<a href="errors_${esc(l)}.html"${cls}>${esc(l.toUpperCase())}</a>`;
     }).join("\n          ");
@@ -317,12 +318,16 @@ window.DocGenerator = (function () {
     if (runCurBtn) {
       runCurBtn.addEventListener("click", () => {
         const st = window.EditorState;
-        const dict = (st && (st.targetDict || st.refDict)) || null;
-        if (!dict) {
+        const dicts = [];
+        if (st && st.refDict) dicts.push(st.refDict);
+        if (st && st.targetDict && (!st.refDict || st.targetDict.lang !== st.refDict.lang)) {
+          dicts.push(st.targetDict);
+        }
+        if (!dicts.length) {
           statusEl.textContent = "Сначала откройте словарь в редакторе или выберите папку loc/.";
           return;
         }
-        buildFromDicts([dict]);
+        buildFromDicts(dicts);
       });
     }
 
