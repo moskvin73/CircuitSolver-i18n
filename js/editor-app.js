@@ -418,38 +418,42 @@
   }
 
   async function translateEntryDocFromRef(hash) {
-    if (!state.targetDict) return false;
-    const entry = state.targetDict.entries[hash];
-    if (!entry) return false;
-
-    const refEntry = state.refDict && state.refDict.entries[hash];
-    const srcDoc = refEntry && JsonCodec.hasAnyDocData(refEntry.doc)
-      ? JsonCodec.normalizeDoc(refEntry.doc)
-      : JsonCodec.normalizeDoc(entry.doc);
-
-    if (!JsonCodec.hasAnyDocData(srcDoc)) {
-      throw new Error("Нет заполненной документации в эталоне или текущей записи для перевода.");
+    if (!state.refDict || !state.targetDict) {
+      throw new Error("Сначала загрузите эталонный словарь слева.");
+    }
+    const refEntry = state.refDict.entries[hash];
+    const targetEntry = state.targetDict.entries[hash];
+    if (!refEntry || !targetEntry) {
+      throw new Error("Запись с таким хешем не найдена в эталоне.");
     }
 
-    const srcLang = state.refDict ? state.refDict.lang : "ru";
-    const tgtLang = state.targetDict.lang;
-    const curDoc = JsonCodec.normalizeDoc(entry.doc);
+    const refDoc = JsonCodec.normalizeDoc(refEntry.doc);
+    if (!JsonCodec.hasAnyDocData(refDoc)) {
+      throw new Error("В эталонном словаре для этой записи не заполнены поля doc.");
+    }
 
-    const summary = srcDoc.summary.trim()
-      ? await SpellHelper.translateDraft(srcDoc.summary, srcLang, tgtLang)
-      : curDoc.summary;
-    const cause = srcDoc.cause.trim()
-      ? await SpellHelper.translateDraft(srcDoc.cause, srcLang, tgtLang)
-      : curDoc.cause;
-    const fix = srcDoc.fix.trim()
-      ? await SpellHelper.translateDraft(srcDoc.fix, srcLang, tgtLang)
-      : curDoc.fix;
-    const example = curDoc.example.trim() ? curDoc.example : srcDoc.example;
+    const srcLang = state.refDict.lang || "ru";
+    const dstLang = state.targetDict.lang || "en";
+    const curDoc = JsonCodec.normalizeDoc(targetEntry.doc);
 
-    entry.doc = { summary, cause, fix, example };
-    entry.hasDocBlock = true;
-    return true;
+    if (refDoc.summary.trim()) {
+      curDoc.summary = await SpellHelper.translateDocText(refDoc.summary, srcLang, dstLang);
+    }
+    if (refDoc.cause.trim()) {
+      curDoc.cause = await SpellHelper.translateDocText(refDoc.cause, srcLang, dstLang);
+    }
+    if (refDoc.fix.trim()) {
+      curDoc.fix = await SpellHelper.translateDocText(refDoc.fix, srcLang, dstLang);
+    }
+    if (refDoc.example.trim()) {
+      curDoc.example = await SpellHelper.translateExampleComments(refDoc.example, srcLang, dstLang);
+    }
+
+    targetEntry.doc = curDoc;
+    targetEntry.hasDocBlock = true;
+    state.openDocs.add(hash);
   }
+
 
   async function runBatchTranslate() {
     if (!state.targetDict || state.batchRunning) return;
