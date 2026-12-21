@@ -1,6 +1,10 @@
 window.DocGenerator = (function () {
   const REPO_STORAGE_KEY = "cs-docgen-repo-url";
+  const PAGES_REPO_KEY = "cs-docgen-pages-repo";
+  const PAGES_BRANCH_KEY = "cs-docgen-pages-branch";
+  const GH_TOKEN_KEY = "cs-docgen-gh-token";
   const DEFAULT_REPO_URL = "https://github.com";
+  const DEFAULT_PAGES_REPO = "moskvin73/CircuitSolver-docs";
 
   const UI_TEXT = {
     ru: {
@@ -22,8 +26,7 @@ window.DocGenerator = (function () {
       cause: "Причина",
       fix: "Как исправить",
       example: "Пример",
-      sourceLoc: "Исходный код:",
-      noTargetNote: "Перевод сообщения отсутствует, показан оригинал:"
+      sourceLoc: "Исходный код:"
     },
     en: {
       htmlLang: "en",
@@ -44,8 +47,7 @@ window.DocGenerator = (function () {
       cause: "Cause",
       fix: "How to Fix",
       example: "Example",
-      sourceLoc: "Source location:",
-      noTargetNote: "Translation missing, showing source message:"
+      sourceLoc: "Source location:"
     }
   };
 
@@ -76,9 +78,8 @@ window.DocGenerator = (function () {
     const items = collectSortedDiagnostics(dict);
 
     const langLinks = allLangs.map(l => {
-      const href = `errors_${l}.html`;
       const cls = l === dict.lang ? ' class="active"' : "";
-      return `<a href="${href}"${cls}>${esc(l.toUpperCase())}</a>`;
+      return `<a href="errors_${esc(l)}.html"${cls}>${esc(l.toUpperCase())}</a>`;
     }).join("\n          ");
 
     const tocHtml = items.map(it => {
@@ -95,18 +96,10 @@ window.DocGenerator = (function () {
       const msgText = (e.target && e.target.trim()) ? e.target : e.source;
 
       let docBlocks = "";
-      if (doc.summary.trim()) {
-        docBlocks += `<div class="diag-section-label">${t.summary}</div><p>${esc(doc.summary)}</p>`;
-      }
-      if (doc.cause.trim()) {
-        docBlocks += `<div class="diag-section-label">${t.cause}</div><p>${esc(doc.cause)}</p>`;
-      }
-      if (doc.fix.trim()) {
-        docBlocks += `<div class="diag-section-label">${t.fix}</div><p>${esc(doc.fix)}</p>`;
-      }
-      if (doc.example.trim()) {
-        docBlocks += `<div class="diag-section-label">${t.example}</div><pre><code>${esc(doc.example)}</code></pre>`;
-      }
+      if (doc.summary.trim()) docBlocks += `<div class="diag-section-label">${t.summary}</div><p>${esc(doc.summary)}</p>`;
+      if (doc.cause.trim()) docBlocks += `<div class="diag-section-label">${t.cause}</div><p>${esc(doc.cause)}</p>`;
+      if (doc.fix.trim()) docBlocks += `<div class="diag-section-label">${t.fix}</div><p>${esc(doc.fix)}</p>`;
+      if (doc.example.trim()) docBlocks += `<div class="diag-section-label">${t.example}</div><pre><code>${esc(doc.example)}</code></pre>`;
 
       let locHtml = "";
       if (opts.includeSourceLoc && Array.isArray(e.locations) && e.locations.length > 0) {
@@ -152,38 +145,28 @@ window.DocGenerator = (function () {
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a href="${t.overviewHref}" class="brand">
-        <span>CircuitSolver</span>
-        <span class="brand-badge">v0.1.0 Docs</span>
-      </a>
+      <a href="${t.overviewHref}" class="brand"><span>CircuitSolver</span><span class="brand-badge">v0.1.0 Docs</span></a>
       <nav class="main-nav">
         <a href="${t.overviewHref}">${t.navOverview}</a>
         <a href="${t.langHref}">${t.navLang}</a>
         <a href="errors_${esc(dict.lang)}.html" class="active">${t.navErrors}</a>
       </nav>
       <div class="nav-actions">
-        <div class="lang-switch">
-          ${langLinks}
-        </div>
+        <div class="lang-switch">${langLinks}</div>
         <a href="${esc(opts.repoUrl || DEFAULT_REPO_URL)}" target="_blank" rel="noopener" class="btn">GitHub</a>
         <button type="button" class="btn" id="themeToggle">${t.themeBtn}</button>
       </div>
     </div>
   </header>
-
   <div class="docs-layout">
     <aside class="sidebar">
       <div class="sidebar-title">${t.tocTitle}</div>
       <input type="search" id="tocFilter" class="sidebar-filter" placeholder="${t.tocFilter}">
-      <ul class="toc-list">
-        ${tocHtml}
-      </ul>
+      <ul class="toc-list">${tocHtml}</ul>
     </aside>
-
     <main class="docs-content">
       <h1>${esc(t.h1)}</h1>
       <p>${esc(t.intro)}</p>
-
       <div class="diag-toolbar">
         <input type="search" id="diagSearch" class="diag-search" placeholder="${t.searchPlaceholder}">
         <div class="cat-filters">
@@ -199,7 +182,6 @@ window.DocGenerator = (function () {
         </label>
         <span id="diagCounter" style="font-size:13px;color:var(--text-secondary)"></span>
       </div>
-
       ${cardsHtml}
     </main>
   </div>
@@ -209,6 +191,42 @@ window.DocGenerator = (function () {
   }
   let generatedFiles = [];
 
+  function utf8ToBase64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  async function pushFileToGithub(repo, branch, token, filePath, content, commitMsg) {
+    const apiBase = ["https://api", "github", "com"].join(".");
+    const url = `${apiBase}/repos/${repo}/contents/${filePath}`;
+    const headers = {
+      "Authorization": `Bearer ${token}`,
+      "Accept": "application/vnd.github+json",
+      "Content-Type": "application/json",
+      "X-GitHub-Api-Version": "2022-11-28"
+    };
+
+    let sha = null;
+    const getResp = await fetch(`${url}?ref=${encodeURIComponent(branch)}`, { headers });
+    if (getResp.ok) {
+      const info = await getResp.json();
+      sha = info.sha || null;
+    } else if (getResp.status !== 404) {
+      throw new Error(`GET ${filePath}: HTTP ${getResp.status}`);
+    }
+
+    const payload = { message: commitMsg, content: utf8ToBase64(content), branch };
+    if (sha) payload.sha = sha;
+
+    const putResp = await fetch(url, { method: "PUT", headers, body: JSON.stringify(payload) });
+    if (!putResp.ok) {
+      const errText = await putResp.text();
+      throw new Error(`PUT ${filePath}: HTTP ${putResp.status} ${errText}`);
+    }
+  }
+
   function initUi() {
     const openBtn = document.getElementById("genHtmlDocsBtn");
     const modal = document.getElementById("docGenModal");
@@ -216,25 +234,35 @@ window.DocGenerator = (function () {
 
     const repoInput = document.getElementById("docGenRepoUrl");
     const locChk = document.getElementById("docGenIncludeSourceLoc");
+    const pagesRepoInput = document.getElementById("docGenPagesRepo");
+    const pagesBranchInput = document.getElementById("docGenPagesBranch");
+    const tokenInput = document.getElementById("docGenGhToken");
     const statusEl = document.getElementById("docGenStatus");
     const logEl = document.getElementById("docGenLog");
+
     const runDirBtn = document.getElementById("docGenRunDirBtn");
     const saveDirBtn = document.getElementById("docGenSaveToDirBtn");
     const downloadBtn = document.getElementById("docGenDownloadBtn");
+    const publishGhBtn = document.getElementById("docGenPublishGhBtn");
     const closeBtns = [
       document.getElementById("docGenTopCloseBtn"),
       document.getElementById("docGenCloseBtn")
     ].filter(Boolean);
 
     repoInput.value = localStorage.getItem(REPO_STORAGE_KEY) || DEFAULT_REPO_URL;
+    if (pagesRepoInput) pagesRepoInput.value = localStorage.getItem(PAGES_REPO_KEY) || DEFAULT_PAGES_REPO;
+    if (pagesBranchInput) pagesBranchInput.value = localStorage.getItem(PAGES_BRANCH_KEY) || "main";
+    if (tokenInput) tokenInput.value = localStorage.getItem(GH_TOKEN_KEY) || "";
 
     const closeModal = () => { modal.hidden = true; };
     closeBtns.forEach(b => b.addEventListener("click", closeModal));
+    modal.addEventListener("click", e => { if (e.target === modal) closeModal(); });
 
     openBtn.addEventListener("click", () => {
       generatedFiles = [];
       saveDirBtn.hidden = true;
       downloadBtn.hidden = true;
+      if (publishGhBtn) publishGhBtn.hidden = true;
       logEl.hidden = true;
       logEl.textContent = "";
       statusEl.innerHTML = 'Выберите папку <code>loc/</code> со словарями <code>translations_*.json</code>.';
@@ -279,15 +307,14 @@ window.DocGenerator = (function () {
           return { name: fileName, content: renderHtmlPage(d, allLangs, opts) };
         });
 
-        statusEl.textContent = `Сгенерировано файлов: ${generatedFiles.length}. Выберите папку репозитория CircuitSolver-docs для сохранения:`;
+        statusEl.textContent = `Сгенерировано файлов: ${generatedFiles.length}. Сохраните в папку сайта или опубликуйте на GitHub:`;
         logEl.textContent = logLines.join("\n");
         logEl.hidden = false;
         saveDirBtn.hidden = false;
         downloadBtn.hidden = false;
+        if (publishGhBtn) publishGhBtn.hidden = false;
       } catch (err) {
-        if (err && err.name !== "AbortError") {
-          statusEl.textContent = "Ошибка: " + err.message;
-        }
+        if (err && err.name !== "AbortError") statusEl.textContent = "Ошибка: " + err.message;
       }
     });
 
@@ -303,9 +330,7 @@ window.DocGenerator = (function () {
         }
         statusEl.textContent = `Успешно сохранено ${generatedFiles.length} HTML-файлов в выбранную папку!`;
       } catch (err) {
-        if (err && err.name !== "AbortError") {
-          statusEl.textContent = "Ошибка записи: " + err.message;
-        }
+        if (err && err.name !== "AbortError") statusEl.textContent = "Ошибка записи: " + err.message;
       }
     });
 
@@ -320,6 +345,35 @@ window.DocGenerator = (function () {
         URL.revokeObjectURL(url);
       }
     });
+
+    if (publishGhBtn) {
+      publishGhBtn.addEventListener("click", async () => {
+        if (!generatedFiles.length) return;
+        const repo = (pagesRepoInput ? pagesRepoInput.value.trim() : "") || DEFAULT_PAGES_REPO;
+        const branch = (pagesBranchInput ? pagesBranchInput.value.trim() : "") || "main";
+        const token = tokenInput ? tokenInput.value.trim() : "";
+        if (!token) {
+          statusEl.textContent = "Укажите GitHub Personal Access Token в блоке публикации на GitHub.";
+          return;
+        }
+        localStorage.setItem(PAGES_REPO_KEY, repo);
+        localStorage.setItem(PAGES_BRANCH_KEY, branch);
+        localStorage.setItem(GH_TOKEN_KEY, token);
+
+        publishGhBtn.disabled = true;
+        try {
+          for (const f of generatedFiles) {
+            statusEl.textContent = `Публикация ${f.name} в ${repo} (${branch})...`;
+            await pushFileToGithub(repo, branch, token, f.name, f.content, `docs: update ${f.name}`);
+          }
+          statusEl.textContent = `Готово! Опубликовано ${generatedFiles.length} файлов в ${repo} (${branch}).`;
+        } catch (err) {
+          statusEl.textContent = "Ошибка публикации на GitHub: " + err.message;
+        } finally {
+          publishGhBtn.disabled = false;
+        }
+      });
+    }
   }
 
   document.addEventListener("DOMContentLoaded", initUi);
