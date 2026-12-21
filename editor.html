@@ -195,9 +195,21 @@
         <button type="button" id="docGenRunDirBtn" class="btn btn-sm btn-primary">📂 Выбрать папку loc/ и собрать</button>
         <button type="button" id="docGenSaveToDirBtn" class="btn btn-sm btn-primary" hidden>💾 Сохранить в папку сайта...</button>
         <button type="button" id="docGenDownloadBtn" class="btn btn-sm" hidden>⬇️ Скачать все HTML</button>
+        <button type="button" id="docGenPublishGhBtn" class="btn btn-sm btn-primary" hidden>🚀 Опубликовать на GitHub</button>
         <button type="button" id="docGenCloseBtn" class="btn btn-sm">Закрыть</button>
       </div>
     </div>
+        <details style="border:1px solid var(--border);border-radius:6px;padding:8px 10px">
+          <summary style="cursor:pointer;font-size:0.86rem;font-weight:600">🚀 Прямая публикация на GitHub (REST API)</summary>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+            <label class="modal-label">Репозиторий справки (owner/repo):</label>
+            <input type="text" id="docGenPagesRepo" class="modal-select" placeholder="moskvin73/CircuitSolver-docs">
+            <label class="modal-label">Ветка:</label>
+            <input type="text" id="docGenPagesBranch" class="modal-select" value="main">
+            <label class="modal-label">GitHub Personal Access Token (Fine-grained, Contents: Read &amp; write):</label>
+            <input type="password" id="docGenGhToken" class="modal-select" placeholder="github_pat_...">
+          </div>
+        </details>
   </div>  
 
   <script src="js/json-codec.js"></script>
