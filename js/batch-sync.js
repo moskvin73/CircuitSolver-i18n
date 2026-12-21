@@ -164,7 +164,7 @@ window.BatchSync = (function () {
         }
 
         const stats = JsonCodec.syncWithReference(refDict, targetDict);
-        const trStats = await autoTranslateMissingTargets(targetDict, refDict.lang, (cur, tot) => {
+        const trStats = await autoTranslateMissingTargets(targetDict, refDict, refDict.lang, (cur, tot) => {
           if (btn) btn.textContent = `⏳ ${name}: перевод ${cur}/${tot}...`;
         });
 
@@ -235,7 +235,7 @@ window.BatchSync = (function () {
         const raw = JSON.parse(await file.text());
         const targetDict = JsonCodec.normalizeDictionary(raw, refDict.lang);
         const stats = JsonCodec.syncWithReference(refDict, targetDict);
-        const trStats = await autoTranslateMissingTargets(targetDict, refDict.lang, (cur, tot) => {
+        const trStats = await autoTranslateMissingTargets(targetDict, refDict, refDict.lang, (cur, tot) => {
           if (btn) btn.textContent = `⏳ ${file.name}: перевод ${cur}/${tot}...`;
         });
 
