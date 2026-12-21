@@ -123,7 +123,6 @@ window.JsonCodec = (function () {
     if (typeof entry.code === "string") return entry.code.trim().length > 0;
     return false;
   }
-
   function formatDiagCodeBadge(entryOrCode, maybeCode) {
     if (entryOrCode && typeof entryOrCode === "object") {
       const { category, code } = parseCategoryAndCode(entryOrCode.category, entryOrCode.code);
@@ -141,6 +140,7 @@ window.JsonCodec = (function () {
     const numStr = code > 0 ? String(code).padStart(3, "0") : "";
     return category && numStr ? `[${category}-${numStr}]` : `[${category || numStr}]`;
   }
+
   function normalizeDictionary(raw, fallbackLang) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       throw new Error("Корневой элемент JSON должен быть объектом { ... }.");
@@ -179,6 +179,7 @@ window.JsonCodec = (function () {
       entries[normKey] = {
         category: parsed.category,
         code: parsed.code,
+        default_level: typeof val.default_level === "string" ? val.default_level.trim() : "",
         level: typeof val.level === "string" ? val.level.trim() : "",
         flags: Array.isArray(val.flags) ? val.flags.map(f => String(f).trim()).filter(Boolean) : [],
         source: typeof val.source === "string" ? val.source : "",
@@ -228,6 +229,7 @@ window.JsonCodec = (function () {
         merged[hash] = {
           category: refEntry.category || existing.category || "",
           code: refEntry.code || existing.code || 0,
+          default_level: refEntry.default_level || existing.default_level || "",
           level: refEntry.level || "",
           flags: Array.isArray(refEntry.flags) ? refEntry.flags.slice() : [],
           source: refEntry.source,
@@ -247,6 +249,7 @@ window.JsonCodec = (function () {
         merged[hash] = {
           category: refEntry.category || "",
           code: refEntry.code || 0,
+          default_level: refEntry.default_level || "",
           level: refEntry.level || "",
           flags: Array.isArray(refEntry.flags) ? refEntry.flags.slice() : [],
           source: refEntry.source,
@@ -276,7 +279,6 @@ window.JsonCodec = (function () {
     return { added, updated, obsolete };
   }
 
-
   function serializeDictionary(dict) {
     const cleanEntries = {};
     for (const key of Object.keys(dict.entries).sort()) {
@@ -289,6 +291,9 @@ window.JsonCodec = (function () {
         obj.code = e.code;
       } else if (typeof e.code === "string" && e.code.trim()) {
         obj.code = e.code.trim().toUpperCase();
+      }
+      if (e.default_level && e.default_level.trim()) {
+        obj.default_level = e.default_level.trim();
       }
       if (e.level && e.level.trim()) {
         obj.level = e.level.trim();
