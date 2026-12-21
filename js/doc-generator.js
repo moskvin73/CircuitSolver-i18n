@@ -189,6 +189,7 @@ window.DocGenerator = (function () {
 </body>
 </html>\n`;
   }
+
   let generatedFiles = [];
 
   function utf8ToBase64(str) {
@@ -198,9 +199,17 @@ window.DocGenerator = (function () {
     return btoa(bin);
   }
 
-  async function pushFileToGithub(repo, branch, token, filePath, content, commitMsg) {
-    const apiBase = ["https://api", "github", "com"].join(".");
-    const url = `${apiBase}/repos/${repo}/contents/${filePath}`;
+  function normalizeRepoSlug(raw) {
+    return String(raw || "")
+      .trim()
+      .replace(/^https?:\/\/github\.com\//i, "")
+      .replace(/\.git$/i, "")
+      .replace(/^\/+|\/+$/g, "");
+  }
+
+  async function pushFileToGithub(repoSlug, branch, token, filePath, content, commitMsg) {
+    const ghApi = ["api", "github", "com"].join(".");
+    const url = `https://${ghApi}/repos/${repoSlug}/contents/${filePath}`;
     const headers = {
       "Authorization": `Bearer ${token}`,
       "Accept": "application/vnd.github+json",
@@ -209,12 +218,13 @@ window.DocGenerator = (function () {
     };
 
     let sha = null;
-    const getResp = await fetch(`${url}?ref=${encodeURIComponent(branch)}`, { headers });
+    const getResp = await fetch(`${url}?ref=${encodeURIComponent(branch)}`, { headers, cache: "no-store" });
     if (getResp.ok) {
       const info = await getResp.json();
       sha = info.sha || null;
     } else if (getResp.status !== 404) {
-      throw new Error(`GET ${filePath}: HTTP ${getResp.status}`);
+      const errBody = await getResp.text();
+      throw new Error(`GET ${filePath} (${getResp.status}): ${errBody}`);
     }
 
     const payload = { message: commitMsg, content: utf8ToBase64(content), branch };
@@ -222,9 +232,10 @@ window.DocGenerator = (function () {
 
     const putResp = await fetch(url, { method: "PUT", headers, body: JSON.stringify(payload) });
     if (!putResp.ok) {
-      const errText = await putResp.text();
-      throw new Error(`PUT ${filePath}: HTTP ${putResp.status} ${errText}`);
+      const errBody = await putResp.text();
+      throw new Error(`PUT ${filePath} (${putResp.status}): ${errBody}`);
     }
+    return await putResp.json();
   }
 
   function initUi() {
@@ -237,10 +248,12 @@ window.DocGenerator = (function () {
     const pagesRepoInput = document.getElementById("docGenPagesRepo");
     const pagesBranchInput = document.getElementById("docGenPagesBranch");
     const tokenInput = document.getElementById("docGenGhToken");
+    const toggleTokenBtn = document.getElementById("docGenToggleTokenBtn");
     const statusEl = document.getElementById("docGenStatus");
     const logEl = document.getElementById("docGenLog");
 
     const runDirBtn = document.getElementById("docGenRunDirBtn");
+    const runCurBtn = document.getElementById("docGenRunCurrentBtn");
     const saveDirBtn = document.getElementById("docGenSaveToDirBtn");
     const downloadBtn = document.getElementById("docGenDownloadBtn");
     const publishGhBtn = document.getElementById("docGenPublishGhBtn");
@@ -254,9 +267,42 @@ window.DocGenerator = (function () {
     if (pagesBranchInput) pagesBranchInput.value = localStorage.getItem(PAGES_BRANCH_KEY) || "main";
     if (tokenInput) tokenInput.value = localStorage.getItem(GH_TOKEN_KEY) || "";
 
+    if (toggleTokenBtn && tokenInput) {
+      let masked = true;
+      toggleTokenBtn.addEventListener("click", () => {
+        masked = !masked;
+        tokenInput.style.webkitTextSecurity = masked ? "disc" : "none";
+        toggleTokenBtn.textContent = masked ? "👁" : "🙈";
+      });
+    }
+
     const closeModal = () => { modal.hidden = true; };
     closeBtns.forEach(b => b.addEventListener("click", closeModal));
     modal.addEventListener("click", e => { if (e.target === modal) closeModal(); });
+
+    const buildFromDicts = (dicts) => {
+      const repoUrl = repoInput.value.trim() || DEFAULT_REPO_URL;
+      localStorage.setItem(REPO_STORAGE_KEY, repoUrl);
+      dicts.sort((a, b) => (a.lang === "ru" ? -1 : b.lang === "ru" ? 1 : a.lang.localeCompare(b.lang)));
+      const allLangs = dicts.map(d => d.lang);
+      const opts = { repoUrl, includeSourceLoc: locChk.checked };
+
+      const logLines = [];
+      generatedFiles = dicts.map(d => {
+        const items = collectSortedDiagnostics(d);
+        const docCount = items.filter(it => JsonCodec.hasAnyDocData(it.entry.doc)).length;
+        const fileName = `errors_${d.lang}.html`;
+        logLines.push(`✔ ${fileName}: кодов ${items.length}, с описанием ${docCount}`);
+        return { name: fileName, content: renderHtmlPage(d, allLangs, opts) };
+      });
+
+      statusEl.textContent = `Сгенерировано файлов: ${generatedFiles.length}. Сохраните в папку сайта или опубликуйте на GitHub:`;
+      logEl.textContent = logLines.join("\n");
+      logEl.hidden = false;
+      saveDirBtn.hidden = false;
+      downloadBtn.hidden = false;
+      if (publishGhBtn) publishGhBtn.hidden = false;
+    };
 
     openBtn.addEventListener("click", () => {
       generatedFiles = [];
@@ -265,9 +311,21 @@ window.DocGenerator = (function () {
       if (publishGhBtn) publishGhBtn.hidden = true;
       logEl.hidden = true;
       logEl.textContent = "";
-      statusEl.innerHTML = 'Выберите папку <code>loc/</code> со словарями <code>translations_*.json</code>.';
+      statusEl.innerHTML = 'Выберите папку <code>loc/</code> или соберите из открытого словаря.';
       modal.hidden = false;
     });
+
+    if (runCurBtn) {
+      runCurBtn.addEventListener("click", () => {
+        const st = window.EditorState;
+        const dict = (st && (st.targetDict || st.refDict)) || null;
+        if (!dict) {
+          statusEl.textContent = "Сначала откройте словарь в редакторе или выберите папку loc/.";
+          return;
+        }
+        buildFromDicts([dict]);
+      });
+    }
 
     runDirBtn.addEventListener("click", async () => {
       if (!window.showDirectoryPicker) {
@@ -276,9 +334,6 @@ window.DocGenerator = (function () {
       }
       try {
         const dirHandle = await window.showDirectoryPicker({ mode: "read" });
-        const repoUrl = repoInput.value.trim() || DEFAULT_REPO_URL;
-        localStorage.setItem(REPO_STORAGE_KEY, repoUrl);
-
         const dicts = [];
         for await (const [name, handle] of dirHandle.entries()) {
           if (handle.kind !== "file" || !/^translations_[a-z]{2,3}\.json$/i.test(name)) continue;
@@ -288,31 +343,11 @@ window.DocGenerator = (function () {
           const fallbackLang = name.match(/^translations_([a-z]{2,3})\.json$/i)[1];
           dicts.push(JsonCodec.normalizeDictionary(raw, fallbackLang));
         }
-
         if (!dicts.length) {
           statusEl.textContent = "В выбранной папке не найдены файлы translations_*.json.";
           return;
         }
-
-        dicts.sort((a, b) => (a.lang === "ru" ? -1 : b.lang === "ru" ? 1 : a.lang.localeCompare(b.lang)));
-        const allLangs = dicts.map(d => d.lang);
-        const opts = { repoUrl, includeSourceLoc: locChk.checked };
-
-        const logLines = [];
-        generatedFiles = dicts.map(d => {
-          const items = collectSortedDiagnostics(d);
-          const docCount = items.filter(it => JsonCodec.hasAnyDocData(it.entry.doc)).length;
-          const fileName = `errors_${d.lang}.html`;
-          logLines.push(`✔ ${fileName}: кодов ${items.length}, с описанием ${docCount}`);
-          return { name: fileName, content: renderHtmlPage(d, allLangs, opts) };
-        });
-
-        statusEl.textContent = `Сгенерировано файлов: ${generatedFiles.length}. Сохраните в папку сайта или опубликуйте на GitHub:`;
-        logEl.textContent = logLines.join("\n");
-        logEl.hidden = false;
-        saveDirBtn.hidden = false;
-        downloadBtn.hidden = false;
-        if (publishGhBtn) publishGhBtn.hidden = false;
+        buildFromDicts(dicts);
       } catch (err) {
         if (err && err.name !== "AbortError") statusEl.textContent = "Ошибка: " + err.message;
       }
@@ -349,7 +384,7 @@ window.DocGenerator = (function () {
     if (publishGhBtn) {
       publishGhBtn.addEventListener("click", async () => {
         if (!generatedFiles.length) return;
-        const repo = (pagesRepoInput ? pagesRepoInput.value.trim() : "") || DEFAULT_PAGES_REPO;
+        const repo = normalizeRepoSlug(pagesRepoInput ? pagesRepoInput.value : "") || DEFAULT_PAGES_REPO;
         const branch = (pagesBranchInput ? pagesBranchInput.value.trim() : "") || "main";
         const token = tokenInput ? tokenInput.value.trim() : "";
         if (!token) {
@@ -361,14 +396,17 @@ window.DocGenerator = (function () {
         localStorage.setItem(GH_TOKEN_KEY, token);
 
         publishGhBtn.disabled = true;
+        logEl.hidden = false;
         try {
           for (const f of generatedFiles) {
             statusEl.textContent = `Публикация ${f.name} в ${repo} (${branch})...`;
             await pushFileToGithub(repo, branch, token, f.name, f.content, `docs: update ${f.name}`);
+            logEl.textContent += `\n🚀 Опубликован: ${repo}/${f.name} [${branch}]`;
           }
           statusEl.textContent = `Готово! Опубликовано ${generatedFiles.length} файлов в ${repo} (${branch}).`;
         } catch (err) {
-          statusEl.textContent = "Ошибка публикации на GitHub: " + err.message;
+          statusEl.textContent = "Ошибка публикации на GitHub (см. лог ниже).";
+          logEl.textContent += `\n❌ ${err.message}`;
         } finally {
           publishGhBtn.disabled = false;
         }
