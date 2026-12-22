@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CircuitSolver i18n — Подробное руководство пользователя</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/editor.css">
+  <script src="js/theme.js"></script>
+  <style>
+    .help-layout {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 20px 20px 70px;
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .help-layout { grid-template-columns: 1fr; }
+    }
+    .help-nav {
+      position: sticky;
+      top: 72px;
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+    .help-nav-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+    .help-nav ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .help-nav a {
+      display: block;
+      padding: 6px 10px;
+      border-radius: 6px;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.88rem;
+      line-height: 1.35;
+    }
+    .help-nav a:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .help-article {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-width: 0;
+    }
+    .help-card {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 20px 24px;
+      box-shadow: var(--shadow);
+      line-height: 1.6;
+    }
+    .help-card h1 { margin: 0 0 8px; font-size: 1.55rem; }
+    .help-card h2 {
+      margin: 0 0 12px;
+      font-size: 1.22rem;
+      border-bottom: 1px solid var(--border-soft);
+      padding-bottom: 8px;
+    }
+    .help-card h3 { margin: 16px 0 8px; font-size: 1.02rem; color: var(--accent); }
+    .help-card p { margin: 0 0 10px; }
+    .help-card ul, .help-card ol { margin: 0 0 12px; padding-left: 22px; }
+    .help-card li { margin-bottom: 5px; }
+    .help-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 14px;
+      font-size: 0.88rem;
+    }
+    .help-table th, .help-table td {
+      border: 1px solid var(--border-soft);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .help-table th { background: var(--surface-alt); font-weight: 600; }
+    .help-pre {
+      background: var(--surface-alt);
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.83rem;
+      line-height: 1.45;
+      overflow-x: auto;
+      margin: 8px 0 14px;
+    }
+    .callout {
+      border-left: 4px solid var(--accent);
+      background: var(--accent-soft);
+      padding: 10px 14px;
+      border-radius: 6px;
+      margin: 10px 0;
+      font-size: 0.9rem;
+    }
+    .mockup-wrap {
+      margin: 12px 0 16px;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      background: var(--bg);
+      padding: 12px;
+      overflow-x: auto;
+    }
+    .mockup-caption {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="editor.html" class="brand">
+        <span>CircuitSolver</span>
+        <span class="brand-badge">i18n Help</span>
+      </a>
+      <div class="nav-actions">
+        <a href="editor.html" class="btn btn-primary">← Вернуться в редактор</a>
+        <a href="index.html" class="btn">📖 Документация проекта</a>
+        <button type="button" class="btn" id="themeToggle">🌙 Тёмная</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="help-layout">
+    <aside class="help-nav">
+      <div class="help-nav-title">Содержание справки</div>
+      <ul>
+        <li><a href="#sec-overview">1. Назначение и конвейер i18n</a></li>
+        <li><a href="#sec-workspace">2. Рабочая область и карточки</a></li>
+        <li><a href="#sec-modals">3. Модальные окна (схемы и кнопки)</a></li>
+        <li><a href="#sec-github-pat">4. Получение GitHub Token и публикация</a></li>
+        <li><a href="#sec-json-format">5. Формат словаря translations_*.json</a></li>
+        <li><a href="#sec-mloc-format">6. Бинарный формат MLOC v2 (.loc)</a></li>
+      </ul>
+    </aside>
+
+    <main class="help-article">
+      <section class="help-card" id="sec-overview">
+        <h1>Руководство по веб-редактору CircuitSolver i18n</h1>
+        <p>Веб-редактор предназначен для локализации диагностических сообщений, написания подробной документации по кодам ошибок <code>[CAT-XXX]</code>, настройки приставок/единиц СИ и прямой публикации HTML-справочника на GitHub Pages.</p>
+
+        <div class="mockup-wrap">
+          <svg viewBox="0 0 880 115" width="100%" style="max-width:860px;display:block;margin:0 auto" font-family="system-ui,sans-serif">
+            <rect x="8" y="22" width="175" height="68" rx="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5"/>
+            <text x="95" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">1. Исходники C++</text>
+            <text x="95" y="68" text-anchor="middle" font-size="11" fill="var(--text-muted)">VCMD-скрипт VS 2022</text>
+
+            <path d="M188 56 L222 56" stroke="var(--accent)" stroke-width="2" marker-end="url(#arr)"/>
+
+            <rect x="228" y="22" width="185" height="68" rx="8" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
+            <text x="320" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">2. Эталон JSON</text>
+            <text x="320" y="68" text-anchor="middle" font-size="11" fill="var(--text-muted)">loc/translations_ru.json</text>
+
+            <path d="M418 56 L452 56" stroke="var(--accent)" stroke-width="2"/>
+
+            <rect x="458" y="22" width="190" height="68" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+            <text x="553" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">3. Веб-редактор i18n</text>
+            <text x="553" y="68" text-anchor="middle" font-size="11" fill="var(--text)">Перевод, doc, СИ, HTML</text>
+
+            <path d="M653 42 L688 28" stroke="var(--accent)" stroke-width="2"/>
+            <path d="M653 70 L688 84" stroke="var(--accent)" stroke-width="2"/>
+
+            <rect x="692" y="6" width="180" height="44" rx="7" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
+            <text x="782" y="25" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">LocCompiler.cs</text>
+            <text x="782" y="41" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">.loc (MLOC v2) + .g.hpp</text>
+
+            <rect x="692" y="62" width="180" height="44" rx="7" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
+            <text x="782" y="81" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">GitHub Pages</text>
+            <text x="782" y="97" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">errors_ru.html / errors_en.html</text>
+          </svg>
+          <div class="mockup-caption">Рис. 1. Полный цикл подготовки локализации и документации CircuitSolver</div>
+        </div>
+      </section>
+
+      <section class="help-card" id="sec-workspace">
+        <h2>2. Рабочая область и действия в редакторе</h2>
+        <h3>Режимы открытия файлов</h3>
+        <ul>
+          <li><strong>Автономное редактирование:</strong> откройте любой <code>translations_xx.json</code> в правой карточке <em>«2. Целевой словарь»</em> через кнопку <strong>📂 Открыть словарь</strong> или перетаскиванием файла мышкой.</li>
+          <li><strong>Работа с эталоном:</strong> загрузите свежий <code>translations_ru.json</code> в левую карточку <em>«1. Эталонный словарь»</em>, а перевод — справа. Редактор автоматически добавит новые ключи, обновит метаданные (<code>category</code>, <code>code</code>, <code>default_level</code>, <code>locations</code>) и пометит удалённые из C++ ключи бейджем <em>«Устаревший ключ»</em>.</li>
+          <li><strong>Прямая запись на диск vs Скачивание:</strong> если файл открыт через диалог <strong>📂 Открыть словарь</strong> в Chrome/Edge, кнопка <strong>💾 Сохранить (Ctrl+S)</strong> перезаписывает файл прямо в исходной папке без диалогов. Если файл перетащен мышкой, сохранение скачивает обновлённую копию в «Загрузки».</li>
+        </ul>
+
+        <h3>Фильтрация и индикаторы статуса</h3>
+        <ul>
+          <li><strong>Без перевода (пустой target):</strong> показывает записи, где ещё не введён перевод сообщения.</li>
+          <li><strong>Без кода ([LEX-XXX]):</strong> обычные строки интерфейса/отчётов без диагностического кода <code>DiagCat</code>.</li>
+          <li><strong>Без документации (doc):</strong> записи, у которых не заполнено хотя бы одно из полей <code>summary</code>, <code>cause</code> или <code>fix</code>.</li>
+          <li><strong>Нет doc (есть в эталоне):</strong> записи, для которых в эталонном словаре уже написана документация <code>doc</code>, но в текущем словаре она ещё не переведена. Количество таких записей также выводится в статус-панели бейджем <code>нет doc из эталона: N</code>.</li>
+          <li><strong>Ошибки плейсхолдеров {0}:</strong> подсветка несовпадения аргументов форматирования <code>{0}</code>, <code>{1}</code> между <code>source</code> и <code>target</code>.</li>
+        </ul>
+
+        <h3>Карточка строки, документация doc и переход к коду</h3>
+        <ul>
+          <li><strong>🌐 Черновик / 🌐 Перевести все пустые:</strong> машинный перевод с защитой плейсхолдеров <code>{0}</code>.</li>
+          <li><strong>▸ 📖 Документация (N/4):</strong> раскрывает панель справки по ошибке (<code>summary</code>, <code>cause</code>, <code>fix</code>, <code>example</code>) и переопределения поведения (<code>Уровень</code> с отображением реального <code>default_level</code> из C++ и флаги <code>Fatal</code>, <code>Suppress</code>, <code>NoLocation</code>).</li>
+          <li><strong>🌐 Перевести doc из эталона:</strong> переводит <code>summary</code>, <code>cause</code>, <code>fix</code> с сохранением <code>`inline code`</code>, <code>%директив</code> и <code>{0}</code>, а в поле <code>example</code> переводит только комментарии <code>//</code> и <code>/* */</code>, оставляя синтаксис схемы нетронутым.</li>
+          <li><strong>Переход в IDE:</strong> укажите локальный путь в поле <strong>Папка проекта</strong> (например, <code>D:/Projects/CircuitSolver</code>), чтобы открывать строки исходников напрямую в VS Code по ссылке <code>↗ Открыть в VS Code</code> или копировать <code>Файл(строка)</code> кнопкой <strong>📋 VS</strong> для быстрого перехода в Visual Studio 2022 (<code>Ctrl+T</code>).</li>
+          <li><strong>⚡ Приставки и единицы СИ:</strong> вторая вкладка редактора позволяет настроить 13 слотов приставок (<code>E..a</code>) и список единиц измерения для национальных суффиксов (например, <code>10кОм</code>, <code>4.7мкФ</code>), а встроенный тестер сразу проверяет разбор числа.</li>
+        </ul>
+      </section>
+      <section class="help-card" id="sec-modals">
+        <h2>3. Модальные окна и пакетные операции</h2>
+
+        <h3>3.1. Окно «Создать словарь из эталона» (➕ Создать язык из эталона)</h3>
+        <p>Становится доступным после загрузки эталонного словаря слева. Позволяет в один клик развернуть заготовку нового языка (например, <code>en</code>, <code>hy</code>, <code>de</code>, <code>zh</code>) с сохранением всех хешей, категорий, кодов, <code>default_level</code> и примеров <code>doc.example</code>.</p>
+        <div class="mockup-wrap">
+          <svg viewBox="0 0 760 205" width="100%" style="max-width:740px;display:block;margin:0 auto" font-family="system-ui,sans-serif">
+            <rect x="20" y="14" width="380" height="176" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
+            <line x1="20" y1="52" x2="400" y2="52" stroke="var(--border-soft)"/>
+            <text x="38" y="38" font-size="13.5" font-weight="700" fill="var(--text)">Создать словарь из эталона</text>
+
+            <text x="38" y="76" font-size="11.5" font-weight="600" fill="var(--text)">Выберите язык (ISO 639):</text>
+            <rect x="38" y="84" width="344" height="30" rx="6" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.5"/>
+            <text x="48" y="103" font-size="12" fill="var(--text)">en — English (Английский) ▾</text>
+            <text x="38" y="132" font-size="10.5" fill="var(--text-muted)">Будет создан шаблон словаря с ключами из эталона.</text>
+
+            <line x1="20" y1="146" x2="400" y2="146" stroke="var(--border-soft)"/>
+            <rect x="268" y="156" width="62" height="24" rx="5" fill="var(--surface-alt)" stroke="var(--border)"/>
+            <text x="299" y="172" text-anchor="middle" font-size="11" fill="var(--text)">Отмена</text>
+            <rect x="338" y="156" width="44" height="24" rx="5" fill="var(--accent)"/>
+            <text x="360" y="172" text-anchor="middle" font-size="11" font-weight="600" fill="#fff">OK</text>
+
+            <line x1="382" y1="99" x2="430" y2="66" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="438" y="64" font-size="11.5" font-weight="700" fill="var(--accent)">1. Список ISO 639 (37 языков)</text>
+            <text x="438" y="80" font-size="11" fill="var(--text-muted)">Формирует lang и output_file: translations_&lt;lang&gt;.loc</text>
+
+            <line x1="382" y1="168" x2="430" y2="142" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="438" y="140" font-size="11.5" font-weight="700" fill="var(--accent)">2. Кнопка OK / клавиша Enter</text>
+            <text x="438" y="156" font-size="11" fill="var(--text-muted)">Копирует структуру ключей, очищает target и</text>
+            <text x="438" y="171" font-size="11" fill="var(--text-muted)">переносит code-примеры (example) без изменений.</text>
+          </svg>
+        </div>
+
+        <h3>3.2. Окно «Отчёт пакетного обновления словарей» (🔄 Обновить все словари)</h3>
+        <p>Пакетно синхронизирует все файлы <code>translations_*.json</code> в выбранной папке <code>loc/</code> с текущим эталоном: добавляет новые ключи, помечает устаревшие, выполняет автоперевод пустых строк и недостающих полей <code>doc</code>, а затем перезаписывает файлы на диск.</p>
+        <div class="mockup-wrap">
+          <svg viewBox="0 0 760 230" width="100%" style="max-width:740px;display:block;margin:0 auto" font-family="system-ui,sans-serif">
+            <rect x="20" y="14" width="410" height="202" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
+            <line x1="20" y1="48" x2="430" y2="48" stroke="var(--border-soft)"/>
+            <text x="36" y="35" font-size="13" font-weight="700" fill="var(--text)">Отчёт пакетного обновления словарей</text>
+            <text x="410" y="35" text-anchor="middle" font-size="12" fill="var(--text-muted)">✕</text>
+
+            <text x="36" y="68" font-size="11" fill="var(--text-muted)">Обновлено файлов: 3 | Пропущено: 1 | Ошибок: 0</text>
+            <rect x="36" y="78" width="378" height="90" rx="6" fill="var(--surface-alt)" stroke="var(--border)"/>
+            <text x="46" y="96" font-size="10.5" font-family="monospace" fill="var(--text)">[ПРОПУСК] translations_ru.json — текущий эталон</text>
+            <text x="46" y="114" font-size="10.5" font-family="monospace" fill="var(--ok-fg)">[ОК] translations_en.json: +новых=2, docПеревод=4</text>
+            <text x="46" y="132" font-size="10.5" font-family="monospace" fill="var(--ok-fg)">[ОК] translations_de.json: +новых=2, автоперевод=5</text>
+            <text x="46" y="150" font-size="10.5" font-family="monospace" fill="var(--text-muted)">Итого: обновлено=3, пропущено=1, с ошибками=0</text>
+
+            <line x1="20" y1="178" x2="430" y2="178" stroke="var(--border-soft)"/>
+            <rect x="36" y="186" width="155" height="22" rx="5" fill="var(--accent)"/>
+            <text x="113" y="201" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fff">💾 Сохранить отчёт (.txt)</text>
+            <rect x="356" y="186" width="58" height="22" rx="5" fill="var(--surface-alt)" stroke="var(--border)"/>
+            <text x="385" y="201" text-anchor="middle" font-size="10.5" fill="var(--text)">Закрыть</text>
+
+            <line x1="414" y1="120" x2="452" y2="85" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="458" y="82" font-size="11.5" font-weight="700" fill="var(--accent)">1. Сводный лог по каждому языку</text>
+            <text x="458" y="98" font-size="11" fill="var(--text-muted)">Показывает добавленные ключи, автоперевод</text>
+            <text x="458" y="113" font-size="11" fill="var(--text-muted)">строк и doc, устаревшие ключи и ошибки {0}.</text>
+
+            <line x1="191" y1="197" x2="452" y2="165" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="458" y="162" font-size="11.5" font-weight="700" fill="var(--accent)">2. Экспорт протокола в .txt</text>
+            <text x="458" y="178" font-size="11" fill="var(--text-muted)">Скачивает файл с отметкой даты и времени</text>
+            <text x="458" y="193" font-size="11" fill="var(--text-muted)">CircuitSolver_i18n_SyncReport_YYYY-MM-DD.txt.</text>
+          </svg>
+        </div>
+
+        <h3>3.3. Окно «Генерация HTML-справки по кодам ошибок» (📄 Справка HTML)</h3>
+        <p>Собирает готовые статические страницы <code>errors_ru.html</code>, <code>errors_en.html</code> (и других языков) для сайта документации с поиском, фильтрами по категориям (<code>LEX</code>, <code>SYN</code>, <code>SEM</code>, <code>SIM</code>, <code>SYS</code>) и переключателем языков.</p>
+        <div class="mockup-wrap">
+          <svg viewBox="0 0 760 270" width="100%" style="max-width:740px;display:block;margin:0 auto" font-family="system-ui,sans-serif">
+            <rect x="20" y="12" width="420" height="246" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
+            <line x1="20" y1="44" x2="440" y2="44" stroke="var(--border-soft)"/>
+            <text x="36" y="32" font-size="13" font-weight="700" fill="var(--text)">Генерация HTML-справки по кодам ошибок</text>
+
+            <text x="36" y="64" font-size="11" font-weight="600" fill="var(--text)">URL репозитория исходного кода:</text>
+            <rect x="36" y="70" width="388" height="24" rx="5" fill="var(--bg)" stroke="var(--border)"/>
+            <text x="44" y="86" font-size="11" fill="var(--text-muted)">https://github.com...</text>
+
+            <rect x="36" y="102" width="388" height="58" rx="6" fill="var(--surface-alt)" stroke="var(--accent)"/>
+            <text x="46" y="119" font-size="11" font-weight="700" fill="var(--accent)">▾ 🚀 Прямая публикация на GitHub (REST API)</text>
+            <text x="46" y="136" font-size="10.5" fill="var(--text-muted)">Репозиторий: moskvin73/CircuitSolver-docs | Ветка: main</text>
+            <text x="46" y="151" font-size="10.5" fill="var(--text-muted)">Token: •••••••••••••••••••••••• [👁]</text>
+
+            <rect x="36" y="168" width="388" height="42" rx="5" fill="var(--bg)" stroke="var(--border-soft)"/>
+            <text x="46" y="185" font-size="10.5" font-family="monospace" fill="var(--ok-fg)">✔ errors_ru.html: кодов 48, с описанием 48</text>
+            <text x="46" y="201" font-size="10.5" font-family="monospace" fill="var(--ok-fg)">✔ errors_en.html: кодов 48, с описанием 48</text>
+
+            <line x1="20" y1="218" x2="440" y2="218" stroke="var(--border-soft)"/>
+            <rect x="36" y="226" width="115" height="22" rx="5" fill="var(--accent)"/>
+            <text x="93" y="241" text-anchor="middle" font-size="10" font-weight="600" fill="#fff">📂 Папка loc/</text>
+            <rect x="157" y="226" width="112" height="22" rx="5" fill="var(--surface-alt)" stroke="var(--border)"/>
+            <text x="213" y="241" text-anchor="middle" font-size="10" fill="var(--text)">📄 Из открытого</text>
+            <rect x="275" y="226" width="148" height="22" rx="5" fill="var(--accent)"/>
+            <text x="349" y="241" text-anchor="middle" font-size="10" font-weight="600" fill="#fff">🚀 Опубликовать на GitHub</text>
+
+            <line x1="424" y1="132" x2="462" y2="92" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="468" y="88" font-size="11.5" font-weight="700" fill="var(--accent)">1. Настройки GitHub API</text>
+            <text x="468" y="104" font-size="11" fill="var(--text-muted)">Токен сохраняется локально в localStorage</text>
+            <text x="468" y="119" font-size="11" fill="var(--text-muted)">вашего браузера и никуда не передаётся.</text>
+
+            <line x1="423" y1="237" x2="462" y2="195" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="468" y="192" font-size="11.5" font-weight="700" fill="var(--accent)">2. Два этапа работы</text>
+            <text x="468" y="208" font-size="11" fill="var(--text-muted)">Сначала нажмите «Папка loc/» или «Из открытого»,</text>
+            <text x="468" y="223" font-size="11" fill="var(--text-muted)">после генерации появятся кнопки сохранения на</text>
+            <text x="468" y="238" font-size="11" fill="var(--text-muted)">диск, скачивания и прямой отправки на GitHub.</text>
+          </svg>
+        </div>
+      </section>
+
+      <section class="help-card" id="sec-github-pat">
+        <h2>4. Получение GitHub Token и прямая публикация HTML</h2>
+        <p>Чтобы редактор мог автоматически отправлять сгенерированные файлы <code>errors_ru.html</code> и <code>errors_en.html</code> в репозиторий сайта документации (<code>moskvin73/CircuitSolver-docs</code>) без ручного <code>git push</code>, используется токен доступа <strong>Fine-grained Personal Access Token</strong> с минимальными правами только на один репозиторий.</p>
+
+        <h3>Пошаговая инструкция создания токена на GitHub</h3>
+        <ol>
+          <li>Войдите в свой аккаунт на <a href="https://github.com" target="_blank" rel="noopener">GitHub</a>, нажмите на аватар в правом верхнем углу и выберите <strong>Settings</strong>.</li>
+          <li>В левом меню прокрутите вниз до самого конца и перейдите в <strong>Developer settings</strong>.</li>
+          <li>Раскройте пункт <strong>Personal access tokens</strong> и выберите <strong>Fine-grained tokens</strong> (рекомендуемый безопасный формат с префиксом <code>github_pat_...</code>).</li>
+          <li>Нажмите кнопку <strong>Generate new token</strong> и заполните параметры:
+            <ul>
+              <li><strong>Token name:</strong> например, <code>CircuitSolver-docs-publisher</code>.</li>
+              <li><strong>Expiration:</strong> выберите удобный срок действия (например, 90 дней или Custom).</li>
+              <li><strong>Repository access:</strong> выберите <strong>Only select repositories</strong> и укажите только репозиторий документации (<code>CircuitSolver-docs</code>).</li>
+            </ul>
+          </li>
+          <li>Раскройте раздел <strong>Permissions → Repository permissions</strong> и задайте единственное разрешение:
+            <ul>
+              <li><strong>Contents:</strong> выберите <strong>Read and write</strong> (необходимо для получения <code>SHA</code> существующего файла и его обновления через Contents API). Все остальные права оставьте в значении <em>No access</em>.</li>
+            </ul>
+          </li>
+          <li>Нажмите <strong>Generate token</strong> внизу страницы и сразу скопируйте строку <code>github_pat_...</code> (после закрытия страницы GitHub больше не покажет её целиком).</li>
+        </ol>
+
+        <h3>Подключение токена и особенности обновления GitHub Pages</h3>
+        <ul>
+          <li>В редакторе нажмите <strong>📄 Справка HTML</strong>, раскройте панель <strong>🚀 Прямая публикация на GitHub (REST API)</strong>, укажите репозиторий (<code>moskvin73/CircuitSolver-docs</code>), ветку (<code>main</code>) и вставьте токен.</li>
+          <li>Токен сохраняется исключительно в <code>localStorage</code> вашего браузера на текущем ПК и отправляется только на официальный API-адрес GitHub по HTTPS.</li>
+          <li><strong>Задержка CDN GitHub Pages:</strong> после успешной публикации (<code>🚀 Опубликован</code>) GitHub запускает фоновую сборку Pages. Обновление живой страницы и сброс кэша CDN обычно занимают <strong>от 1 до 5 минут</strong>. Для проверки свежего файла без кэша браузера используйте <code>Ctrl + F5</code>.</li>
+        </ul>
+      </section>
+
+      <section class="help-card" id="sec-json-format">
+        <h2>5. Формат JSON-словаря (<code>translations_*.json</code>)</h2>
+        <p>Каждый словарь сохраняется в кодировке <strong>UTF-8 без BOM</strong> с отступом 2 пробела и имеет строгую структуру, совместимую как с веб-редактором, так и с консольным компилятором <code>LocCompiler.exe</code>.</p>
+
+        <h3>Корневой объект файла</h3>
+        <table class="help-table">
+          <thead>
+            <tr>
+              <th>Поле</th>
+              <th>Тип</th>
+              <th>Описание</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>lang</code></td>
+              <td><code>string</code></td>
+              <td>Код языка ISO 639-1/2 (2–3 строчные латинские буквы: <code>"ru"</code>, <code>"en"</code>, <code>"de"</code>). Передаётся в <code>SetDllLanguage()</code> и директивы <code>%option</code>.</td>
+            </tr>
+            <tr>
+              <td><code>output_file</code></td>
+              <td><code>string</code></td>
+              <td>Имя выходного бинарного файла (например, <code>"translations_ru.loc"</code>), которое использует <code>LocCompiler.exe</code>.</td>
+            </tr>
+            <tr>
+              <td><code>si</code></td>
+              <td><code>object</code></td>
+              <td>Необязательная секция национальных приставок СИ (13 слотов <code>E..a</code>) и единиц измерения (<code>units</code>). Если пуста — при сохранении опускается, а компилятор выставляет флаг <code>NoLocalSi (0x01)</code>.</td>
+            </tr>
+            <tr>
+              <td><code>entries</code></td>
+              <td><code>object</code></td>
+              <td>Словарь записей, где ключом выступает <strong>16-значный hex-хеш FNV-1a (64-bit)</strong> в верхнем регистре от UTF-8 байтов строки <code>source</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+        <h3>Поля записи внутри <code>entries["&lt;FNV1A_64_HEX&gt;"]</code></h3>
+        <table class="help-table">
+          <thead>
+            <tr>
+              <th>Поле</th>
+              <th>Тип</th>
+              <th>Назначение и поведение</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>category</code></td>
+              <td><code>string</code></td>
+              <td>Категория диагностики: <code>"LEX"</code>, <code>"SYN"</code>, <code>"SEM"</code>, <code>"SIM"</code>, <code>"SYS"</code> (для обычных строк без кода отсутствует).</td>
+            </tr>
+            <tr>
+              <td><code>code</code></td>
+              <td><code>number</code></td>
+              <td>Числовой код диагностики (1..999). Вместе с категорией формирует бейдж <code>[CAT-XXX]</code>.</td>
+            </tr>
+            <tr>
+              <td><code>default_level</code></td>
+              <td><code>string</code></td>
+              <td>Базовый уровень вызова из кода C++ (<code>"Error"</code>, <code>"Warning"</code>, <code>"Note"</code>), вычисляемый VCMD-скриптом. Используется только в веб-редакторе и HTML-справке при пустом <code>level</code>; компилятором <code>LocCompiler.exe</code> игнорируется.</td>
+            </tr>
+            <tr>
+              <td><code>level</code></td>
+              <td><code>string</code></td>
+              <td>Явное переопределение уровня важности в бинарном словаре (<code>"Note"</code>, <code>"Warning"</code>, <code>"Error"</code>). Если пусто — применяется уровень вызова из C++.</td>
+            </tr>
+            <tr>
+              <td><code>flags</code></td>
+              <td><code>string[]</code></td>
+              <td>Массив флагов поведения диагностики: <code>"Fatal"</code> (прерывает расчёт), <code>"Suppress"</code> (подавляет вывод), <code>"NoLocation"</code> (скрывает файл и строку).</td>
+            </tr>
+            <tr>
+              <td><code>source</code></td>
+              <td><code>string</code></td>
+              <td>Исходная строка-шаблон на языке оригинала, от которой вычислен 64-битный хеш.</td>
+            </tr>
+            <tr>
+              <td><code>target</code></td>
+              <td><code>string</code></td>
+              <td>Переведённая строка. Если пуста — ядро CircuitSolver автоматически вернёт строку из встроенного базового словаря.</td>
+            </tr>
+            <tr>
+              <td><code>doc</code></td>
+              <td><code>object</code></td>
+              <td>Документация для HTML-справки (<code>summary</code>, <code>cause</code>, <code>fix</code>, <code>example</code>). В бинарный <code>.loc</code> не включается.</td>
+            </tr>
+            <tr>
+              <td><code>locations</code></td>
+              <td><code>array</code></td>
+              <td>Список вхождений в исходниках C++ (<code>file</code>, <code>line</code>, <code>code</code>) для навигации в IDE и ссылок на GitHub.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <pre class="help-pre">{
+  "lang": "ru",
+  "output_file": "translations_ru.loc",
+  "si": {
+    "prefixes": { "M": ["М"], "k": ["к"], "m": ["м"], "u": ["мк"], "n": ["н"], "p": ["п"] },
+    "units": ["В", "А", "Ом", "Ф", "Гн", "Гц", "Вт", "с"]
+  },
+  "entries": {
+    "A1B2C3D4E5F60718": {
+      "category": "LEX",
+      "code": 1,
+      "default_level": "Error",
+      "flags": ["Fatal"],
+      "source": "Неизвестный символ '{0}' во входном потоке",
+      "target": "Неизвестный символ '{0}' во входном потоке",
+      "doc": {
+        "summary": "Лексер встретил недопустимый символ за пределами комментариев и строк.",
+        "cause": "Опечатка в идентификаторе или неподдерживаемый спецсимвол.",
+        "fix": "Удалите лишний символ или заключите текст в комментарий //.",
+        "example": "R1 = 10кОм @; // Ошибка [LEX-001]"
+      },
+      "locations": [{ "file": "src/lexer/scanner.l", "line": 142, "code": "LEX_INVALID_CHAR" }]
+    }
+  }
+}</pre>
+      </section>
+
+      <section class="help-card" id="sec-mloc-format">
+        <h2>6. Бинарный формат MLOC v2 (<code>.loc</code>)</h2>
+        <p>Компилятор <code>LocCompiler.cs</code> преобразует JSON-словарь в компактный бинарный образ <strong>MLOC v2</strong> (little-endian), вшиваемый в ресурсы Windows DLL (<code>RT_RCDATA</code>) и секции GNU/Linux <code>.so</code> (<code>.incbin</code>) для zero-copy поиска за <code>O(log N)</code>.</p>
+
+        <h3>Структура файла (4 последовательных блока)</h3>
+        <table class="help-table">
+          <thead>
+            <tr>
+              <th>Смещение</th>
+              <th>Блок</th>
+              <th>Размер</th>
+              <th>Поля и назначение</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>0x00</code></td>
+              <td><code>LocHeader</code></td>
+              <td>24 байта</td>
+              <td>
+                <code>magic[4]</code> = <code>"MLOC"</code>;<br>
+                <code>version</code> (<code>uint32</code>) = <code>2</code>;<br>
+                <code>entry_count</code> (<code>uint32</code>) — число отсортированных записей;<br>
+                <code>lang_code[3]</code> + <code>flags</code> (<code>uint8</code>, бит <code>0x01</code> = <code>NoLocalSi</code>);<br>
+                <code>strings_offset</code> (<code>uint32</code>) — смещение UTF-8 пула строк;<br>
+                <code>si_dfa_offset</code> (<code>uint32</code>) — смещение байтового DFA СИ (<code>0</code>, если отсутствует).
+              </td>
+            </tr>
+            <tr>
+              <td><code>0x18</code></td>
+              <td><code>LocEntry[]</code></td>
+              <td>20 байт × N</td>
+              <td>
+                Отсортированный по возрастанию массив для <code>std::lower_bound</code>:<br>
+                <code>hash</code> (<code>uint64</code>) — FNV-1a 64-bit хеш оригинала;<br>
+                <code>str_offset</code> (<code>uint32</code>) — смещение строки относительно <code>strings_offset</code>;<br>
+                <code>str_len</code> (<code>uint32</code>) — длина UTF-8 строки в байтах (без <code>\0</code>);<br>
+                <code>code_meta</code> (<code>uint32</code>) — битовая упаковка метаданных диагностики.
+              </td>
+            </tr>
+            <tr>
+              <td><code>strings_offset</code></td>
+              <td>UTF-8 String Pool</td>
+              <td>переменный</td>
+              <td>Непрерывный пул UTF-8 строк перевода с завершающими нулевыми байтами <code>\0</code>.</td>
+            </tr>
+            <tr>
+              <td><code>si_dfa_offset</code></td>
+              <td>Flat Byte DFA</td>
+              <td>переменный</td>
+              <td>Компактный детерминированный конечный автомат по UTF-8 байтам для мгновенного распознавания локальных приставок и единиц СИ без рекурсии и аллокаций.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Битовая раскладка поля <code>code_meta</code> (32 бита)</h3>
+        <pre class="help-pre">Биты  [0 .. 11]  (12 бит): номер кода диагностики (0..4095, 0 = строка без кода)
+Биты [12 .. 15]  (4 бита): индекс категории DiagCat (0=None, 1=LEX, 2=SYN, 3=SEM, 4=SIM, 5=SYS...)
+Биты [16 .. 17]  (2 бита): переопределение уровня (0=Default, 1=Note, 2=Warning, 3=Error)
+Биты [18 .. 25]  (8 бит): битовая маска флагов (0x01=Fatal, 0x02=Suppress, 0x04=NoLocation)
+Биты [26 .. 31]  (6 бит): зарезервировано (0)</pre>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
