@@ -1,6 +1,5 @@
 (function () {
   const ROOT_PATH_KEY = "cs-i18n-project-root";
-  const HELP_OPEN_KEY = "cs-i18n-help-open";
 
   const state = {
     refDict: null,
@@ -563,18 +562,6 @@
     populateIsoSelect($("targetLangInput"));
     ensureCloseButtons();
     ensureFilterOptions();
-
-    const helpPanel = $("helpPanel");
-    if (helpPanel && localStorage.getItem(HELP_OPEN_KEY) === "1") {
-      helpPanel.classList.remove("hidden");
-    }
-    function setHelpOpen(open) {
-      if (!helpPanel) return;
-      helpPanel.classList.toggle("hidden", !open);
-      localStorage.setItem(HELP_OPEN_KEY, open ? "1" : "0");
-    }
-    on("helpToggleBtn", "click", () => setHelpOpen(helpPanel.classList.contains("hidden")));
-    on("helpCloseBtn", "click", () => setHelpOpen(false));
 
     const rootInp = $("projectRootInput");
     if (rootInp) {
