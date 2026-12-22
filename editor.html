@@ -22,9 +22,9 @@
                 title="Перезаписать открытый файл напрямую на диске (Chrome/Edge) или скачать, если файл был перетащен мышкой">💾 Сохранить (Ctrl+S)</button>
         <button type="button" class="btn" id="downloadBtn" disabled
                 title="Всегда скачивать новую копию JSON-файла в папку «Загрузки» (в кодировке UTF-8 без BOM)">⬇️ Скачать JSON</button>
-        <button type="button" class="btn" id="helpToggleBtn"
-                title="Показать или скрыть краткую инструкцию по работе с редактором">❓ Справка</button>
-        <a href="index.html" class="btn" title="Подробная документация по формату MLOC v1 и DFA">📖 Документация</a>
+        <a href="editor-help.html" target="_blank" rel="noopener" class="btn"
+           title="Открыть подробное руководство по веб-редактору, форматам JSON / MLOC v2 и публикации на GitHub в новой вкладке">❓ Справка</a>
+        <a href="index.html" class="btn" title="Подробная документация по формату MLOC v2 и DFA">📖 Документация</a>
         <a href="https://github.com" id="githubRepoLink" target="_blank" rel="noopener" class="btn"
            title="Открыть репозиторий проекта на GitHub">GitHub</a>
         <button type="button" class="btn" id="themeToggle" title="Переключить светлую и тёмную тему">🌙 Тёмная</button>
@@ -33,37 +33,6 @@
   </header>
 
   <main class="container">
-    <section id="helpPanel" class="help-panel hidden">
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <strong>Краткая справка по работе с редактором словарей</strong>
-        <button type="button" class="btn btn-sm" id="helpCloseBtn" title="Свернуть справку">✕ Свернуть</button>
-      </div>
-      <div class="help-grid">
-        <div class="help-block">
-          <h4>1. Два режима открытия файлов</h4>
-          <ul>
-            <li><strong>Один файл:</strong> откройте <code>translations_xx.json</code> в правой карточке и редактируйте перевод.</li>
-            <li><strong>Эталон + Целевой:</strong> загрузите свежий <code>translations_ru.json</code> слева, а перевод справа — новые ключи добавятся автоматически, а удалённые из кода пометятся как <em>«Устаревший ключ»</em>.</li>
-          </ul>
-        </div>
-        <div class="help-block">
-          <h4>2. Перевод и проверка текста</h4>
-          <ul>
-            <li><strong>🌐 Черновик / Перевести все пустые:</strong> машинный перевод с автоматической защитой плейсхолдеров <code>{0}</code>, <code>{1}</code>. Всегда проверяйте технические термины C++!</li>
-            <li><strong>✓ Орфография:</strong> проверяет текст через LanguageTool (у оригинала автоматически игнорируются имена классов и <code>%директивы</code>).</li>
-          </ul>
-        </div>
-        <div class="help-block">
-          <h4>3. Сохранение и переход к коду</h4>
-          <ul>
-            <li><strong>💾 Сохранить (Ctrl+S):</strong> перезаписывает файл прямо в исходной папке (если открыт через кнопку <em>«Открыть словарь»</em>).</li>
-            <li><strong>⬇️ Скачать JSON:</strong> сохраняет копию файла через загрузки браузера.</li>
-            <li>Укажите <strong>папку проекта на ПК</strong>, чтобы открывать исходники в VS Code на нужной строке или копировать <code>Файл(строка)</code> для VS 2022 (<code>Ctrl+T</code>).</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
     <section class="files-bar">
       <div class="file-card" id="refCard">
         <div class="file-card-header">
@@ -77,7 +46,7 @@
                     title="Выбрать папку loc/ и пакетно синхронизировать все translations_*.json с эталоном">🔄 Обновить все словари</button>
             <button type="button" class="btn btn-sm" id="genHtmlDocsBtn"
                     title="Сгенерировать HTML-справочник кодов ошибок (errors_*.html) из словарей для GitHub Pages">📄 Справка HTML</button>
-            </div>
+          </div>
         </div>
         <div class="file-meta" id="refMeta">Перетащите сюда <code>translations_ru.json</code> или нажмите «Открыть эталон»</div>
       </div>
@@ -121,6 +90,7 @@
           <option value="untranslated">Без перевода (пустой target)</option>
           <option value="nocode">Без кода ([LEX-XXX])</option>
           <option value="nodoc">Без документации (doc)</option>
+          <option value="missing_ref_doc">Нет doc (есть в эталоне)</option>
           <option value="errors">Ошибки плейсхолдеров {0}</option>
           <option value="obsolete">Устаревшие ключи</option>
         </select>
@@ -128,7 +98,6 @@
                title="Фильтровать по тексту оригинала, перевода, 16-значному хешу или имени файла">
       </div>
     </section>
-
     <div id="batchProgressBar" class="batch-bar hidden">
       <span id="batchStatusText">Перевод...</span>
       <button type="button" class="btn btn-sm" id="batchStopBtn" title="Остановить пакетный перевод">⏹ Стоп</button>
@@ -156,7 +125,7 @@
     </div>
   </div>
 
-    <!-- Модальное окно отчёта пакетного обновления словарей -->
+  <!-- Модальное окно отчёта пакетного обновления словарей -->
   <div id="batchSyncModal" class="modal-overlay" hidden>
     <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="batchSyncTitle" style="max-width:680px;width:92%">
       <div class="modal-header" style="display:flex;justify-content:space-between;align-items:center">
@@ -219,13 +188,11 @@
     </div>
   </div>
 
-
   <script src="js/json-codec.js"></script>
   <script src="js/si-manager.js"></script>
   <script src="js/spellcheck.js"></script>
   <script src="js/editor-app.js"></script>
   <script src="js/batch-sync.js"></script>
   <script src="js/doc-generator.js"></script>
-
 </body>
 </html>
