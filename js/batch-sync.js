@@ -120,6 +120,20 @@ window.BatchSync = (function () {
     modal.dataset.reportStamp = formatFileStamp(timestamp);
     modal.hidden = false;
   }
+
+  function pruneMissingFromReference(refDict, targetDict) {
+    let removed = 0;
+    const refEntries = (refDict && refDict.entries) || {};
+    const targetEntries = (targetDict && targetDict.entries) || {};
+    for (const hash of Object.keys(targetEntries)) {
+      if (!Object.prototype.hasOwnProperty.call(refEntries, hash)) {
+        delete targetEntries[hash];
+        removed++;
+      }
+    }
+    return removed;
+  }
+
   async function syncViaDirectoryPicker(refDict, refFileName, btn) {
     const dirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
     const now = new Date();
