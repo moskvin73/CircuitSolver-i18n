@@ -178,6 +178,7 @@ window.BatchSync = (function () {
         }
 
         const stats = JsonCodec.syncWithReference(refDict, targetDict);
+        const removed = pruneMissingFromReference(refDict, targetDict);
         const trStats = await autoTranslateMissingTargets(targetDict, refDict, refDict.lang, (cur, tot) => {
           if (btn) btn.textContent = `⏳ ${name}: перевод ${cur}/${tot}...`;
         });
@@ -193,9 +194,9 @@ window.BatchSync = (function () {
         processed++;
         lines.push(
           `[ОК] ${name} (lang=${targetDict.lang}): ` +
-          `всего=${total}, +новых=${stats.added}, ~обновлено=${stats.updated}, ` +
+          `всего=${total}, +новых=${stats.added}, ~обновлено=${stats.updated}, -удалено=${removed}, ` +
           `автоперевод=${trStats.translated}, docПеревод=${trStats.docTranslated}${trStats.errors ? ` (сбоев=${trStats.errors})` : ""}, ` +
-          `устаревших=${stats.obsolete}, без перевода=${untranslated}, ошибок {0}=${phErrors}`
+          `без перевода=${untranslated}, ошибок {0}=${phErrors}`
         );
       } catch (err) {
         failed++;
@@ -249,6 +250,7 @@ window.BatchSync = (function () {
         const raw = JSON.parse(await file.text());
         const targetDict = JsonCodec.normalizeDictionary(raw, refDict.lang);
         const stats = JsonCodec.syncWithReference(refDict, targetDict);
+        const removed = pruneMissingFromReference(refDict, targetDict);
         const trStats = await autoTranslateMissingTargets(targetDict, refDict, refDict.lang, (cur, tot) => {
           if (btn) btn.textContent = `⏳ ${file.name}: перевод ${cur}/${tot}...`;
         });
@@ -261,9 +263,9 @@ window.BatchSync = (function () {
         processed++;
         lines.push(
           `[ОК] ${file.name} (lang=${targetDict.lang}): ` +
-          `всего=${total}, +новых=${stats.added}, ~обновлено=${stats.updated}, ` +
+          `всего=${total}, +новых=${stats.added}, ~обновлено=${stats.updated}, -удалено=${removed}, ` +
           `автоперевод=${trStats.translated}, docПеревод=${trStats.docTranslated}${trStats.errors ? ` (сбоев=${trStats.errors})` : ""}, ` +
-          `устаревших=${stats.obsolete}, без перевода=${untranslated}, ошибок {0}=${phErrors}`
+          `без перевода=${untranslated}, ошибок {0}=${phErrors}`
         );
       } catch (err) {
         failed++;
